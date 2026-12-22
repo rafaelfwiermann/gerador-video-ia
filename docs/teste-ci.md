@@ -1,3 +1,3 @@
 # Teste da verificação
 
-Link quebrado de propósito: [aqui](nao-existe.md)
+Link corrigido: [aqui](../CONTRIBUTING.md)
