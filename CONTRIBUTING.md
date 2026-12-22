@@ -53,7 +53,7 @@ A trava não impede o botão de juntar no site nem quem a desligar. Antes de jun
 
 Roda em cada PR e na `main`, em um único trabalho no Linux:
 
-- senhas e chaves em todo o histórico (gitleaks, com versão e soma fixas);
+- senhas e chaves em todo o histórico da branch (gitleaks, com versão e soma fixas);
 - arquivos proibidos ou maiores que 1 MB;
 - e-mail e caminhos com nome de usuário;
 - formato dos textos e links internos;
