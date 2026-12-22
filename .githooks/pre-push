@@ -1,0 +1,17 @@
+#!/bin/sh
+# Trava local: o plano gratuito do GitHub não protege a main de repositório privado.
+# Recusa envio direto para a main, envio forçado e apagar a main.
+# Instalar uma vez: cp .githooks/pre-push "$(git rev-parse --git-common-dir)/hooks/pre-push"
+zero=0000000000000000000000000000000000000000
+while read -r _ local_sha destino remoto_sha; do
+  if [ "$destino" = "refs/heads/main" ]; then
+    echo "Recusado: a main só muda por PR no GitHub." >&2
+    exit 1
+  fi
+  if [ "$local_sha" != "$zero" ] && [ "$remoto_sha" != "$zero" ] &&
+    ! git merge-base --is-ancestor "$remoto_sha" "$local_sha" 2>/dev/null; then
+    echo "Recusado: envio forçado em $destino." >&2
+    exit 1
+  fi
+done
+exit 0

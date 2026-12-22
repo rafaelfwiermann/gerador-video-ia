@@ -1,0 +1,66 @@
+# Como trabalhamos
+
+Cada mudança segue o mesmo caminho: **tarefa → branch → PR → verificação → decisão do dono**.
+
+- **Tarefa (issue):** diz o objetivo e como provar que ficou pronto.
+- **Branch:** uma cópia separada para trabalhar sem afetar a versão principal (`main`).
+- **Worktree:** uma pasta separada para essa branch, fora da pasta do projeto.
+- **PR:** o pedido para juntar a mudança à `main`.
+- **Verificação (CI):** conferência que o GitHub roda sozinho em cada PR.
+
+## Passo a passo
+
+```sh
+gh issue list                       # escolher a tarefa (ou criar uma)
+git fetch origin
+git worktree add ../novo-projeto-worktrees/12-nome -b tarefa/12-nome origin/main
+cd ../novo-projeto-worktrees/12-nome
+# ... trabalhar ...
+node --test scripts/verificar.test.mjs
+node scripts/verificar.mjs          # olha os arquivos já adicionados ao Git
+git status
+git add -- caminho/do/arquivo       # um a um; nunca "git add ." nem "-A"
+git diff --cached --name-only       # conferir a lista exata
+git commit -m "O que mudou (#12)"
+git push -u origin tarefa/12-nome
+gh pr create --fill                 # preencher o modelo, com "Closes #12"
+gh pr checks --watch
+```
+
+Os nomes de pasta acima valem a partir da pasta principal do projeto.
+
+## Regras
+
+- Uma tarefa, uma issue, uma branch, uma worktree, um PR.
+- Nunca enviar direto para a `main` e nunca forçar envio (`--force`).
+- Nunca publicar senhas, chaves, e-mail ou caminhos com nome de usuário.
+- Vídeos, áudios, modelos, caches e material de terceiros ficam fora do Git.
+- Todo PR traz a prova do teste.
+- Quem decide juntar um PR à `main` é o dono do projeto.
+- O repositório é privado e assim continua.
+
+## Proteção da `main`
+
+O plano gratuito do GitHub **não permite** proteger a `main` de um repositório privado. A regra vale por combinado, ajudada por uma trava local. Instale uma vez em cada computador:
+
+```sh
+cp .githooks/pre-push "$(git rev-parse --git-common-dir)/hooks/pre-push"
+```
+
+A trava não impede o botão de juntar no site nem quem a desligar. Antes de juntar um PR, confira se a verificação está verde.
+
+## Verificação automática
+
+Roda em cada PR e na `main`, em um único trabalho no Linux:
+
+- senhas e chaves em todo o histórico (gitleaks, com versão e soma fixas);
+- arquivos proibidos ou maiores que 1 MB;
+- e-mail e caminhos com nome de usuário;
+- formato dos textos e links internos;
+- testes das próprias conferências.
+
+Cada execução conta 1 minuto da cota (o GitHub arredonda para cima). O plano gratuito inclui o equivalente a cerca de 2.000 minutos de Linux por mês em repositórios privados.
+
+## Quando entrar o programa
+
+Ainda não há código do produto. O primeiro PR com código deve trazer junto a base de Node e TypeScript: versões fixas, lint, conferência de tipos, testes de verdade e cache das dependências na verificação.
