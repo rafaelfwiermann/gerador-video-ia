@@ -1,0 +1,58 @@
+# Material de terceiros, testes pesados e dados locais
+/referencia/
+/teste-30s/
+/teste-animation-engine/
+.overclock-app/
+/pesquisa/08-transcricao.txt
+
+# Dependências, ambientes e caches
+node_modules/
+venv/
+.venv/
+python-voz/
+__pycache__/
+*.pyc
+.cache/
+cache/
+coverage/
+dist/
+
+# Modelos de IA
+modelos/
+models/
+*.onnx
+*.bin
+*.pt
+*.pth
+*.safetensors
+*.gguf
+*.ckpt
+
+# Vídeos e áudios gerados
+previas/
+exportados/
+*.mp4
+*.mov
+*.webm
+*.mkv
+*.avi
+*.mp3
+*.wav
+*.m4a
+*.ogg
+*.flac
+*.aac
+
+# Senhas, chaves e configurações pessoais
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+.claude/settings.local.json
+*.db
+*.db-shm
+*.db-wal
+*.log
