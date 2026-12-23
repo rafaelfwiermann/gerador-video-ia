@@ -4,6 +4,7 @@ import { novoId } from '../guarda/guarda.ts';
 import {
   Ancora,
   Animacao,
+  Cena as CenaInteira,
   CenaAnimada,
   CenaDeImagens,
   Elemento,
@@ -65,6 +66,22 @@ function acharPeca(cena: Cena, id: string): { id: string } {
 }
 
 const PROTEGIDOS = new Set(['id', 'tipo', 'gravacao', 'bloco']);
+
+/**
+ * A posição da palavra é sempre calculada pelo programa. Quem leu a cena e devolveu a peça com outra palavra
+ * mandaria a posição da palavra antiga; aqui ela só vale se a peça continua na mesma palavra.
+ */
+function recalcularPosicoes(antes: Cena | null, cena: Cena): void {
+  if (!CenaInteira.safeParse(cena).success) return; // a conferência da forma explica o erro
+  const velhas = new Map(antes ? presosDaCena(antes).map((p) => [`${p.id}/${p.campo}`, p.ancora]) : []);
+  for (const p of presosDaCena(cena)) {
+    if (p.ancora.em !== 'palavra' || p.ancora.indice === undefined) continue;
+    const { indice: _, ...nova } = p.ancora;
+    const velha = velhas.get(`${p.id}/${p.campo}`);
+    const mesma = velha?.em === 'palavra' && velha.fala === nova.fala && velha.palavra === nova.palavra && velha.vez === nova.vez;
+    p.trocar(mesma && velha.indice !== undefined ? { ...nova, indice: velha.indice } : nova);
+  }
+}
 
 /** Dá ids novos a todas as peças de uma cena copiada e religa as âncoras. */
 function copiarCena(cena: Cena): Cena {
@@ -282,7 +299,9 @@ export const operacoesDeMudanca = [
     async fazer(ctx, { video: id, versaoLida, cena, depoisDe }) {
       const video = await ctx.guarda.alterar(id, { versaoLida, autor: ctx.autor, descricao: `Criou a cena ${cena.titulo || cena.id}` }, (v) => {
         const n = depoisDe === undefined ? v.cenas.length : depoisDe === null ? 0 : v.cenas.indexOf(acharCena(v, depoisDe)) + 1;
-        v.cenas.splice(n, 0, cenaCompleta(cena));
+        const nova = cenaCompleta(cena);
+        recalcularPosicoes(null, nova);
+        v.cenas.splice(n, 0, nova);
       });
       return respostaDoVideo(ctx, video);
     },
@@ -327,6 +346,7 @@ export const operacoesDeMudanca = [
       const descricao = `Alterou a cena ${e.cena}: ${mexeu.join('; ') || 'nada'}`.slice(0, 300);
       const video = await ctx.guarda.alterar(e.video, { versaoLida: e.versaoLida, autor: ctx.autor, descricao }, (v) => {
         const cena = acharCena(v, e.cena);
+        const antes = structuredClone(cena);
         Object.assign(cena, e.campos);
         for (const ajuste of e.ajustes) {
           const proibido = Object.keys(ajuste).find((k) => k !== 'id' && PROTEGIDOS.has(k));
@@ -352,6 +372,7 @@ export const operacoesDeMudanca = [
             if (n >= 0) lista.splice(n, 1);
           }
         }
+        recalcularPosicoes(antes, cena);
       });
       return respostaDoVideo(ctx, video, { ver: `Use ver_quadro com cena "${e.cena}" para olhar o resultado.` });
     },

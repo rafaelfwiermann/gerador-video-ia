@@ -1,5 +1,6 @@
 import * as z from 'zod';
 import { aprovacoes } from '../guarda/aprovacao.ts';
+import { botoes } from '../guarda/guarda.ts';
 import { linhaDoTempo } from '../modelo/tempo.ts';
 import { arquivosTrocados, problemas } from '../verificacao.ts';
 import { acharCena, cenaParaLer, DoVideo, proximoPasso, respostaDoVideo } from './comum.ts';
@@ -15,8 +16,9 @@ export const operacoesDeLeitura = [
     descricao: 'Mostra os vídeos que existem, com id, versão, duração e o que foi aprovado.',
     entrada: z.strictObject({}),
     async fazer(ctx) {
+      const { videos: lidos, comProblema } = await ctx.guarda.listarTudo();
       const videos = await Promise.all(
-        (await ctx.guarda.listar()).map(async (v) => ({
+        lidos.map(async (v) => ({
           video: v.id,
           versao: v.versao,
           titulo: v.titulo,
@@ -27,6 +29,9 @@ export const operacoesDeLeitura = [
           aprovado: await aprovacoes(ctx.guarda, v),
         })),
       );
+      if (comProblema.length) {
+        return { dados: { videos, comProblema }, proximo: `${comProblema.length} vídeo(s) não abriram. Mostre o motivo à pessoa e não apague a pasta deles. Os outros funcionam com ler_video.` };
+      }
       return { dados: { videos }, proximo: videos.length ? 'Use ler_video com o id escolhido.' : 'Use criar_video para começar.' };
     },
   }),
@@ -125,12 +130,12 @@ export const operacoesDeLeitura = [
     ...leitura,
     nome: 'historico',
     titulo: 'Histórico',
-    descricao: 'Lista quem mudou o quê, da mais nova para a mais antiga. O número da mudança é o que desfazer pede.',
+    descricao: 'Lista quem mudou o quê, da mais nova para a mais antiga. O número da mudança é o que desfazer pede. "botoes" diz qual número usar agora para desfazer e para refazer.',
     entrada: z.strictObject({ ...DoVideo, quantas: z.number().int().min(1).max(200).default(30) }),
     async fazer(ctx, { video: id, quantas }) {
       const mudancas = await ctx.guarda.historico(id);
       return {
-        dados: { versao: mudancas[0]?.versao, total: mudancas.length, mudancas: mudancas.slice(0, quantas) },
+        dados: { versao: mudancas[0]?.versao, total: mudancas.length, botoes: botoes(mudancas), mudancas: mudancas.slice(0, quantas) },
         proximo: 'Para desfazer só uma, use desfazer com o número da mudança. As posteriores ficam.',
       };
     },

@@ -3,12 +3,12 @@ import { randomBytes } from 'node:crypto';
 import { EventEmitter } from 'node:events';
 import { mkdir, readdir, rename } from 'node:fs/promises';
 import { join } from 'node:path';
-import type * as z from 'zod';
+import * as z from 'zod';
 import { ErroDoPedido } from '../erros.ts';
 import { desfazerPassos, diferenca, nomeDoLugar, soProducao, tocaEm, type Passo } from '../modelo/diferenca.ts';
 import { Video } from '../modelo/esquema.ts';
 import { linhaDoTempo } from '../modelo/tempo.ts';
-import { seguirFalas, validar } from '../modelo/validar.ts';
+import { conferirForma, seguirFalas, validar } from '../modelo/validar.ts';
 import { gravarInteiro, lerJson } from './arquivos.ts';
 
 export type Autor = 'pessoa' | 'ia' | 'programa';
@@ -32,6 +32,13 @@ export interface MudancaNaLista {
   desfez: number | null;
   daParaDesfazer: boolean;
   onde: string[];
+  /** Separa os botões da tela: desfazer age sobre "mudou"; refazer, sobre "desfez". */
+  efeito: Efeito;
+}
+export type Efeito = 'mudou' | 'desfez' | 'refez';
+export interface VideoComProblema {
+  video: string;
+  motivo: string;
 }
 export interface Pedido {
   versaoLida: number;
@@ -42,6 +49,8 @@ export interface Pedido {
 export type VideoNovo = Omit<z.input<typeof Video>, 'id' | 'versao' | 'esquema'>;
 export type EmConflito = 'avisar' | 'manter_posteriores';
 
+/** Igual ao video.json, gravada logo depois dele. Só é lida se ele estiver ilegível. */
+const COPIA = 'video.copia.json';
 const ID = /^[a-z0-9][a-z0-9-]{0,47}$/;
 
 export const novoId = (prefixo: string): string => `${prefixo}-${randomBytes(4).toString('hex')}`;
@@ -73,18 +82,58 @@ export class Guarda {
   }
 
   async listar(): Promise<Video[]> {
+    return (await this.listarTudo()).videos;
+  }
+
+  /** Vídeo que não abre nunca some calado: vem à parte, com o motivo. */
+  async listarTudo(): Promise<{ videos: Video[]; comProblema: VideoComProblema[] }> {
     await mkdir(this.raiz, { recursive: true });
     const nomes = (await readdir(this.raiz, { withFileTypes: true })).filter((d) => d.isDirectory() && ID.test(d.name));
-    const lidos = await Promise.all(nomes.map((d) => this.ler(d.name).catch(() => null)));
-    return lidos.filter((v) => v !== null);
+    const videos: Video[] = [];
+    const comProblema: VideoComProblema[] = [];
+    const lidos = await Promise.allSettled(nomes.map((d) => this.ler(d.name)));
+    lidos.forEach((r, n) => {
+      if (r.status === 'fulfilled') videos.push(r.value);
+      // Pasta sem vídeo dentro (criação interrompida) não é um vídeo.
+      else if (!(r.reason instanceof ErroDoPedido && r.reason.codigo === 'nao_encontrado')) {
+        comProblema.push({ video: nomes[n]?.name ?? '', motivo: r.reason instanceof Error ? r.reason.message : String(r.reason) });
+      }
+    });
+    return { videos, comProblema };
   }
 
   async ler(id: string): Promise<Video> {
-    const bruto = await lerJson(join(this.pasta(id), 'video.json'));
+    const pasta = this.pasta(id);
+    let estragado = false;
+    const abrir = (nome: string) =>
+      lerJson(join(pasta, nome)).catch((erro: unknown) => {
+        if (!(erro instanceof SyntaxError)) throw erro;
+        estragado = true;
+        return null;
+      });
+    // Arquivo ilegível (queda de luz, disco com defeito): vale a cópia, gravada a cada mudança.
+    const bruto = (await abrir('video.json')) ?? (await abrir(COPIA));
     if (bruto === null) {
+      if (estragado) {
+        throw new ErroDoPedido(
+          'falhou',
+          `O arquivo do vídeo "${id}" está estragado, e a cópia também.`,
+          'Não apague a pasta do vídeo: as fotos, os sons e o histórico continuam lá. Mostre este aviso à IA.',
+        );
+      }
       throw new ErroDoPedido('nao_encontrado', `O vídeo "${id}" não existe.`, 'Use listar_videos para ver os ids.');
     }
-    return Video.parse(bruto);
+    const lido = Video.safeParse(bruto);
+    if (lido.success) return lido.data;
+    const { esquema } = bruto as { esquema?: unknown };
+    throw new ErroDoPedido(
+      'falhou',
+      esquema === 1
+        ? `O arquivo do vídeo "${id}" tem algo que este programa não entende. Nada foi mudado nele.`
+        : `O vídeo "${id}" foi feito por outra versão do programa (formato ${String(esquema)}; este abre o formato 1). Nada foi mudado nele.`,
+      'Use a versão do programa em que o vídeo foi feito, ou mostre este aviso à IA.',
+      { problemas: z.prettifyError(lido.error).slice(0, 2000) },
+    );
   }
 
   async criar(dados: VideoNovo, autor: Autor): Promise<Video> {
@@ -121,10 +170,11 @@ export class Guarda {
   }
 
   async #aplicar(antes: Video, { autor, descricao }: Omit<Pedido, 'versaoLida'>, mudar: (v: Video) => void): Promise<Video> {
-    const rascunho = structuredClone(antes);
-    mudar(rascunho);
-    rascunho.id = antes.id;
-    rascunho.versao = antes.versao + 1;
+    const mexido = structuredClone(antes);
+    mudar(mexido);
+    mexido.id = antes.id;
+    mexido.versao = antes.versao + 1;
+    const rascunho = conferirForma(mexido);
     seguirFalas(antes, rascunho);
     const depois = validar(rascunho);
     const passos = diferenca(antes, depois);
@@ -136,6 +186,7 @@ export class Guarda {
   async historico(id: string): Promise<MudancaNaLista[]> {
     const todas = await this.#mudancas(id);
     const desfeitas = desfeitasDe(todas);
+    const efeitos = efeitosDe(todas);
     return todas
       .map((m) => ({
         versao: m.versao,
@@ -146,6 +197,7 @@ export class Guarda {
         desfez: m.desfez,
         daParaDesfazer: m.passos.length > 0 && !desfeitas.has(m.versao) && !soProducao(m.passos),
         onde: [...new Set(m.passos.map((p) => nomeDoLugar(p.tipo === 'valor' || p.tipo === 'ordem' ? p.caminho : [...p.caminho, p.id])))].slice(0, 12),
+        efeito: efeitos.get(m.versao) ?? 'mudou',
       }))
       .toReversed();
   }
@@ -185,6 +237,7 @@ export class Guarda {
         );
       }
       rascunho.versao = hoje.versao + 1;
+      seguirFalas(hoje, rascunho, true);
       let depois: Video;
       try {
         depois = validar(rascunho);
@@ -246,14 +299,24 @@ export class Guarda {
   async #gravar(video: Video, m: Omit<Mudanca, 'versao' | 'quando'>): Promise<void> {
     const mudanca: Mudanca = { versao: video.versao, quando: new Date().toISOString(), ...m };
     await gravarInteiro(this.#arquivoDaMudanca(video.id, video.versao), `${JSON.stringify(mudanca)}\n`);
-    await gravarInteiro(join(this.pasta(video.id), 'video.json'), `${JSON.stringify(video, null, 2)}\n`);
+    const texto = `${JSON.stringify(video, null, 2)}\n`;
+    await gravarInteiro(join(this.pasta(video.id), 'video.json'), texto);
+    // A mudança já está salva: falhar a cópia não pode virar "não salvou".
+    await gravarInteiro(join(this.pasta(video.id), COPIA), texto).catch((erro: unknown) => console.error('[guarda] cópia:', erro));
     this.eventos.emit('mudou', { video: video.id, versao: video.versao, autor: m.autor, descricao: m.descricao });
   }
 
   async #mudancas(id: string): Promise<Mudanca[]> {
     const { versao } = await this.ler(id);
     const lidas = await Promise.all(
-      Array.from({ length: versao }, (_, i) => lerJson(this.#arquivoDaMudanca(id, i + 1)) as Promise<Mudanca | null>),
+      Array.from({ length: versao }, async (_, i) => {
+        // Uma mudança ilegível só não pode ser desfeita; as outras continuam valendo.
+        const lida = await lerJson(this.#arquivoDaMudanca(id, i + 1)).catch((erro: unknown) => {
+          if (erro instanceof SyntaxError) return null;
+          throw erro;
+        });
+        return lida as Mudanca | null;
+      }),
     );
     return lidas.filter((m) => m !== null);
   }
@@ -276,6 +339,19 @@ function desfeitasDe(todas: Mudanca[]): Set<number> {
   const desfeitas = new Set<number>();
   for (const m of todas.toReversed()) if (m.desfez !== null && !desfeitas.has(m.versao)) desfeitas.add(m.desfez);
   return desfeitas;
+}
+
+/** Desfazer um "desfez" refaz; desfazer um "refez" desfaz de novo. */
+function efeitosDe(todas: Mudanca[]): Map<number, Efeito> {
+  const efeitos = new Map<number, Efeito>();
+  for (const m of todas) efeitos.set(m.versao, m.desfez === null ? 'mudou' : efeitos.get(m.desfez) === 'desfez' ? 'refez' : 'desfez');
+  return efeitos;
+}
+
+/** Que mudança os botões desfazer e refazer da tela devem pedir agora. */
+export function botoes(lista: MudancaNaLista[]): { desfazer: number | null; refazer: number | null } {
+  const maisNova = (efeito: Efeito) => lista.find((m) => m.daParaDesfazer && m.efeito === efeito)?.versao ?? null;
+  return { desfazer: maisNova('mudou'), refazer: maisNova('desfez') };
 }
 
 const perdidas = (video: Video): Map<string, string> =>

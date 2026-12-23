@@ -3,6 +3,7 @@
  * e ninguém a edita. O movimento é todo em CSS, com o atraso contado desde o começo da cena.
  */
 import { QUADROS_POR_SEGUNDO, TAMANHOS, type Cena, type Elemento, type Video } from '../modelo/esquema.ts';
+import { arquivosDoHtml } from '../modelo/html-seguro.ts';
 import { gravacaoVale } from '../modelo/impressao.ts';
 import { legendas } from '../modelo/legenda.ts';
 import { blocoVale } from '../modelo/producao.ts';
@@ -122,6 +123,7 @@ export function montarHtml(video: Video): Montagem {
       else dentro += porFazer(cena, entra);
     }
     for (const e of cena.elementos) {
+      if (e.tipo === 'html') arquivosDoHtml(e.codigo).forEach(usar);
       if (e.tipo !== 'video') continue;
       const sai = instanteDe(noTempo, e.id, 'sai') ?? fim;
       const dura = caminhos.get(e.midia)?.duracao;
