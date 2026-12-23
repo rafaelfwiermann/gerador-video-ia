@@ -69,6 +69,7 @@
     "calmo": "calm|\\bserio|\\bseria\\b|neutr|normal"
   },
   "pessoas": {
+    "naoSaoGente": "\\b(gat[oa]|cachorr[oa]|cao|passaro|passarinho|gaivota|galinha|galo|cavalo|vaca|boi|porco|ovelha|coelho|raposa|urso|leao|tigre|lobo|macaco|elefante|peixe|baleia|tubarao|sapo|cobra|tartaruga|dragao|dinossauro|formiga|abelha|borboleta|aranha|robo|monstro|fantasma|extraterrestre|alienigena|farol|arvore|sol|lua|nuvem|carro|trem|aviao|barco)\\b",
     "tipos": {
       "menina": { "palavras": "\\bmenina|\\bgarota\\b", "corpo": "baixo", "escala": 0.8, "cabelo": "trancas" },
       "menino": { "palavras": "\\bmenino|\\bgaroto\\b|\\bcrianca|\\bneto\\b|\\bbebe\\b", "corpo": "baixo", "escala": 0.8, "cabelo": "curto" },

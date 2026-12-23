@@ -1,12 +1,14 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { acaoDoCatalogo, acaoPronta, aparencia, cenarioPronto, expressaoDoCatalogo, itens, lugarDoCatalogo } from '../programa/modelo/catalogo.ts';
+import { acaoDoCatalogo, acaoPronta, aparencia, cenarioPronto, escreverAcao, escreverLugar, expressaoDoCatalogo, itens, lugarDoCatalogo, nomesDe, trocasDaCena } from '../programa/modelo/catalogo.ts';
+import { programaDeTeste } from './apoio.ts';
 
 const alguem = (mais: Partial<Parameters<typeof aparencia>[0]> = {}) => aparencia({ id: 'x', aparencia: '', roupa: '', cor: null, ...mais });
 const elenco = [
   { id: 'joao', nome: 'Seu João' },
   { id: 'cida', nome: 'Dona Cida' },
 ];
+const pessoas = elenco.map((p) => ({ ...p, papel: 'personagem' as const, aparencia: '', roupa: '' }));
 const acao = (texto: string, detalhe = '') => acaoPronta({ acao: texto, detalhe, expressao: '', personagem: 'joao' }, elenco);
 
 test('o jeito comum de escrever cada ação cai na ação certa', () => {
@@ -72,4 +74,46 @@ test('lugar, neve e sino saem do lugar, do cenário e das ações', () => {
   assert.deepEqual(cena({}), { lugar: 'campo', neve: false, sino: false, sinoCongelado: false });
   assert.deepEqual(cena({ lugar: 'mirante', clima: 'neve' }), { lugar: 'mirante', neve: true, sino: false, sinoCongelado: false });
   assert.deepEqual(cena({ cenario: 'Rua da padaria. O sino está coberto de gelo.' }), { lugar: 'padaria', neve: true, sino: true, sinoCongelado: true });
+});
+
+test('o que o escritor escolhe na lista vira texto e volta a ser o mesmo item', () => {
+  for (const nome of nomesDe('acoes')) {
+    for (const para of ['', 'cima', 'Dona Cida']) {
+      const lida = acaoPronta({ ...escreverAcao(nome, 'flor', para), expressao: 'feliz', personagem: 'joao' }, elenco);
+      const esperado = { '': null, cima: 'cima', 'Dona Cida': 'cida' }[para];
+      assert.equal(lida.nome, nome);
+      if (nome !== 'sino_preso' && nome !== 'triste' && nome !== 'toca_sino') assert.equal(lida.para, esperado, `${nome} ${para}`);
+      if (nome === 'segura' || nome === 'entrega') assert.equal(lida.objeto, 'flor');
+      assert.deepEqual(trocasDaCena({ lugar: '', cenario: '', acoes: [{ id: 'a', personagem: 'joao', expressao: '', entra: { em: 'cena', ponto: 'inicio' }, sai: null, ...escreverAcao(nome, 'flor', para) }] }, pessoas), [], nome);
+    }
+  }
+  for (const lugar of nomesDe('lugares')) assert.deepEqual(lugarDoCatalogo(escreverLugar(lugar)), { nome: lugar, certo: true });
+});
+
+test('pedido que não existe: a cena é desenhada mesmo assim, e cada troca vira um aviso que não impede o MP4', async (t) => {
+  const p = await programaDeTeste(t);
+  const video = (await p.ia('criar_video', { titulo: 'Impossível', tipo: 'historia_animada' })).dados['video'] as string;
+  await p.ia('ajustar_video', { video, versaoLida: 1, personagens: [{ id: 'rex', nome: 'Rex', papel: 'personagem', voz: { id: 'animada' }, aparencia: 'cachorro marrom' }] });
+  const acoes = [
+    { id: 'foguete', personagem: 'rex', acao: 'pilota um foguete' },
+    { id: 'abraco', personagem: 'rex', acao: 'abraça o amigo' },
+    { id: 'espada', personagem: 'rex', acao: 'segura uma espada' },
+    { id: 'vento', acao: 'acena' },
+    { id: 'certa', personagem: 'rex', acao: 'acena' },
+  ];
+  await p.ia('criar_cena', { video, versaoLida: 2, cena: { id: 'a', tipo: 'historia_animada', falas: [{ id: 'f', personagem: 'rex', texto: 'Olha só isso.' }], animacao: { lugar: 'base na Lua', acoes } } });
+  await p.gerar(video, 'vozes');
+  await p.gerar(video, 'animacoes');
+  const { problemas } = (await p.ia('verificar', { video })).dados as { problemas: { codigo: string; nivel: string; peca?: string; texto: string }[] };
+  const trocas = problemas.filter((x) => /_parecid|_sem_personagem/.test(x.codigo));
+  assert.deepEqual(trocas.map((x) => [x.codigo, x.peca ?? null, x.nivel]), [
+    ['lugar_parecido', null, 'olhar'],
+    ['acao_parecida', 'foguete', 'olhar'],
+    ['acao_parecida', 'abraco', 'olhar'],
+    ['objeto_parecido', 'espada', 'olhar'],
+    ['acao_sem_personagem', 'vento', 'olhar'],
+    ['personagem_parecido', 'rex', 'olhar'],
+  ]);
+  assert.match(trocas[2]?.texto ?? '', /pula com os braços para cima/);
+  assert.ok(!problemas.some((x) => x.codigo === 'sem_animacao'), 'o desenho saiu');
 });
