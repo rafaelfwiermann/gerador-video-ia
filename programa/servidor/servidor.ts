@@ -94,7 +94,7 @@ async function lerCorpo(req: IncomingMessage): Promise<unknown> {
 }
 
 /** Entrega um arquivo, com trechos: sem isso o navegador não consegue pular para o meio de um vídeo. */
-async function entregarArquivo(req: IncomingMessage, res: ServerResponse, caminho: string, mais: Record<string, string> = {}): Promise<void> {
+export async function entregarArquivo(req: IncomingMessage, res: ServerResponse, caminho: string, mais: Record<string, string> = {}): Promise<void> {
   const info = await stat(caminho).catch(() => null);
   if (!info?.isFile()) throw new Recusado(404, 'Não encontrado.');
   const cabecalhos = {
@@ -122,7 +122,10 @@ async function entregarArquivo(req: IncomingMessage, res: ServerResponse, caminh
     return;
   }
   // Fechar a página no meio de um vídeo é normal, não é erro.
-  await pipeline(createReadStream(caminho, { start: inicio, end: fim }), res).catch(() => res.destroy());
+  const leitura = createReadStream(caminho, { start: inicio, end: fim });
+  // Com a página já fechada, o pipeline desiste antes de cuidar da leitura; um arquivo que sumiu derrubaria o programa.
+  leitura.on('error', () => res.destroy());
+  await pipeline(leitura, res).catch(() => res.destroy());
 }
 
 export interface Servidor {

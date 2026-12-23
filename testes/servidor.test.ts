@@ -1,11 +1,35 @@
 import assert from 'node:assert/strict';
-import { existsSync } from 'node:fs';
+import { once } from 'node:events';
+import { existsSync, unlinkSync } from 'node:fs';
 import { readFile, writeFile } from 'node:fs/promises';
-import { request } from 'node:http';
+import { createServer, request } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
 import { test, type TestContext } from 'node:test';
-import { ligarServidor } from '../programa/servidor/servidor.ts';
-import { programaDeTeste } from './apoio.ts';
+import { entregarArquivo, ligarServidor } from '../programa/servidor/servidor.ts';
+import { pastaTemporaria, programaDeTeste } from './apoio.ts';
+
+test('página fechada e arquivo que some no mesmo instante não derrubam o programa', async (t) => {
+  const arquivo = join(await pastaTemporaria(t), 'foto.jpg');
+  await writeFile(arquivo, 'foto');
+  const feito = Promise.withResolvers<void>();
+  const servidor = createServer(async (req, res) => {
+    res.destroy();
+    await once(res, 'close');
+    // Some depois de o programa conferir que ele existe e antes de abrir.
+    res.writeHead = () => (unlinkSync(arquivo), res);
+    await entregarArquivo(req, res, arquivo);
+    feito.resolve();
+  });
+  t.after(() => servidor.close());
+  servidor.listen(0, '127.0.0.1');
+  await once(servidor, 'listening');
+  await fetch(`http://127.0.0.1:${(servidor.address() as AddressInfo).port}/`).catch(() => null);
+  await feito.promise;
+  // Um erro solto aqui derruba o teste, como derrubaria o programa.
+  await new Promise((ok) => setTimeout(ok, 100));
+  assert.equal(existsSync(arquivo), false);
+});
 
 interface Volta {
   situacao: number;
