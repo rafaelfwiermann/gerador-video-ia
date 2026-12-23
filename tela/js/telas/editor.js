@@ -175,7 +175,8 @@ export async function telaEditor(lugar, id) {
     if (aqui === cenaVista) return;
     cenaVista = aqui;
     // Passou para outra cena: o que estava escolhido ficou para trás, e o painel acompanha a agulha.
-    if (ed.sel && ed.sel.cena !== aqui && !campoEmUso(lado)) selecionar(null);
+    // A música é do vídeo todo: não pertence a cena nenhuma.
+    if (ed.sel && ed.sel.tipo !== 'musica' && ed.sel.cena !== aqui && !campoEmUso(lado)) selecionar(null);
     else if (!ed.sel && ed.aba === 'cena' && !ed.conferindo) painel(lado);
   });
   ed.previa.addEventListener('trocou', () => naImagem.atualizar());
@@ -223,7 +224,8 @@ export async function telaEditor(lugar, id) {
       const daIa = novas.filter((m) => m.autor === 'ia');
       if (daIa.length) somarDaIa(antes, agora, daIa);
       const achar = { peca: pecaEscolhida, som: somEscolhido, fala: falaEscolhida }[ed.sel?.tipo];
-      if (ed.sel && (!cenaPorId(ed.sel.cena) || (achar && !achar()))) ed.sel = null;
+      const sumiu = ed.sel?.tipo === 'musica' ? !atual.dados.ajustes.musica.midia : !cenaPorId(ed.sel?.cena) || (achar && !achar());
+      if (ed.sel && sumiu) ed.sel = null;
       barraDeCima.pintar();
       if (antes.dados.formato !== agora.dados.formato) encaixar(caixa, visor, agora.dados.formato);
       semCenas();

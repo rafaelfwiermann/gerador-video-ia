@@ -44,6 +44,7 @@ const rola = () => $('.l-rola', raiz);
 /* ---------- apagar e dividir valem para o que estiver escolhido ---------- */
 
 export function dividirEscolhido() {
+  if (ed.sel?.tipo === 'musica') return recado('A música toca no vídeo todo e não se divide.');
   const som = somEscolhido();
   if (!som) return dividirNaAgulha();
   const noTempo = atual.linha.cenas.find((c) => c.id === ed.sel.cena);
@@ -58,10 +59,8 @@ export function apagarEscolhido() {
   // Só a fala: sem isto, apagar levaria a cena inteira, com as outras falas junto.
   if (sel?.tipo === 'fala') return apagarFala(cenaPorId(sel.cena), sel.id);
   // Com a música escolhida, apagar tira a música, nunca a cena da agulha.
-  if (sel?.tipo === 'musica') {
-    selecionar(null, { aba: 'sons' });
-    return trocarMusica(null);
-  }
+  // A escolha cai sozinha quando a música sai: um segundo clique antes disso não chega às cenas.
+  if (sel?.tipo === 'musica') return trocarMusica(null);
   const peca = pecaEscolhida();
   if (peca) return apagarPeca(sel.cena, peca.id, nomeDaPeca(peca, atual.dados.midias));
   return sel ? apagarCena(sel.cena) : null;
@@ -590,6 +589,9 @@ export function marcarNaLinha() {
   if (!raiz?.isConnected) return;
   marcarEscolhida(raiz);
   const { sel } = ed;
-  $$('.clipe', raiz).forEach((n) => n.classList.toggle('sel', (sel?.tipo === 'som' || sel?.tipo === 'fala') && sel.id === n.dataset.id));
+  $$('.clipe', raiz).forEach((n) => {
+    const escolhido = n.classList.contains('c-musica') ? sel?.tipo === 'musica' : (sel?.tipo === 'som' || sel?.tipo === 'fala') && sel.id === n.dataset.id;
+    n.classList.toggle('sel', escolhido);
+  });
   $$('.pino', raiz).forEach((n) => n.classList.toggle('sel', sel?.id === n.dataset.peca));
 }
