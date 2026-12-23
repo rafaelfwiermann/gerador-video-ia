@@ -98,7 +98,7 @@ function semProducao(valor: unknown): unknown {
     Object.entries(valor).map(([k, v]) => [k, FEITOS_PELO_PROGRAMA.has(k) ? null : semProducao(v)]),
   );
 }
-const mesmoConteudo = (a: unknown, b: unknown) => iguais(semProducao(a), semProducao(b));
+export const mesmoConteudo =(a: unknown, b: unknown) => iguais(semProducao(a), semProducao(b));
 
 function colocar(lista: Item[], item: Item, anteriores: string[]): void {
   const vizinho = anteriores.findLast((id) => lista.some((i) => i.id === id));
