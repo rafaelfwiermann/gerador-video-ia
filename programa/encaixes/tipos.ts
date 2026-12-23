@@ -98,9 +98,7 @@ export interface PedidoDeAnimacao {
   clima: CenaAnimada['animacao']['clima'];
   /** O resto da descrição do lugar, em texto livre. */
   cenario: string;
-  /** Código da cena para o motor, se houver. É código: rode isolado, sem rede e só com ctx.pasta. */
-  codigo: string | null;
-  personagens: Pick<Personagem, 'id' | 'aparencia' | 'roupa' | 'cor' | 'jeito'>[];
+  personagens: Pick<Personagem, 'id' | 'papel' | 'aparencia' | 'roupa' | 'cor' | 'jeito'>[];
   falas: { id: string; personagem: string; texto: string; inicio: number; fim: number; palavras: Palavra[] }[];
   acoes: (Omit<CenaAnimada['animacao']['acoes'][number], 'entra' | 'sai'> & { entra: number; sai: number | null })[];
   camera: (Omit<CenaAnimada['animacao']['camera'][number], 'entra'> & { entra: number })[];
@@ -130,9 +128,19 @@ export interface Fotografo extends Peca {
   conferir(pedido: PedidoDeQuadros, ctx: ContextoDoTrabalho): Promise<ProblemaVisual[]>;
 }
 
+export interface PedidoDeMp4 {
+  /** Pasta com index.html e tudo o que ele usa. */
+  montagem: string;
+  largura: number;
+  altura: number;
+  /** Quantos quadros o arquivo pronto precisa ter. */
+  quadros: number;
+  /** Se o vídeo tem algum som; um MP4 mudo por engano é recusado. */
+  temSom: boolean;
+}
 export interface Exportador extends Peca {
   /** Gera o MP4 final a partir da montagem. Só é chamado com a aprovação da pessoa registrada. */
-  exportar(pedido: { montagem: string }, ctx: ContextoDoTrabalho): Promise<{ arquivo: string }>;
+  exportar(pedido: PedidoDeMp4, ctx: ContextoDoTrabalho): Promise<{ arquivo: string }>;
 }
 
 export interface Encaixes {

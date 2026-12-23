@@ -50,13 +50,18 @@ export const ambienteDoMotor = (casa: string): NodeJS.ProcessEnv => ({
   NODE_OPTIONS: undefined,
 });
 
+/** O ambiente com o navegador de desenho, pronto para chamar o motor. */
+export async function prepararMotor(casa: string): Promise<NodeJS.ProcessEnv> {
+  // Sem isto, ele copia para cá a configuração de outro uso do HyperFrames neste computador.
+  const ajustes = join(casa, 'ajustes', 'config.json');
+  if (!existsSync(ajustes)) await gravarInteiro(ajustes, '{"telemetryEnabled":false}\n');
+  return { ...ambienteDoMotor(casa), HYPERFRAMES_BROWSER_PATH: navegadorDeDesenho() };
+}
+
 /** `casa`: pasta do próprio programa para os ajustes e o cache do HyperFrames. Nada vai para a pasta do usuário. */
 export function hyperframes(casa: string): Fotografo {
   async function chamar(args: string[], ctx: ContextoDoTrabalho): Promise<unknown> {
-    // Sem isto, ele copia para cá a configuração de outro uso do HyperFrames neste computador.
-    const ajustes = join(casa, 'ajustes', 'config.json');
-    if (!existsSync(ajustes)) await gravarInteiro(ajustes, '{"telemetryEnabled":false}\n');
-    const ambiente = { ...ambienteDoMotor(casa), HYPERFRAMES_BROWSER_PATH: navegadorDeDesenho() };
+    const ambiente = await prepararMotor(casa);
     const opcoes = { pasta: ctx.pasta, sinal: ctx.sinal, limiteMs: 150_000, ambiente };
     const { saida } = await rodar(process.execPath, [COMANDO_DO_MOTOR, ...args, '--json', '--no-browser-gpu'], opcoes).catch((erro: Error & { saida?: string; erros?: string }) => {
       // O conferidor sai com erro quando acha problemas; a resposta dele continua valendo.

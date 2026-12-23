@@ -10,11 +10,13 @@
     "ligar": "node programa/servidor/ligar.ts",
     "desligar": "node programa/servidor/ligar.ts --desligar",
     "navegador": "node programa/instalar-navegador.ts",
+    "motor3d": "node programa/instalar-motor3d.ts",
     "mcp": "node programa/mcp/iniciar.ts",
     "conferir": "node scripts/conferir.mjs",
     "lint": "oxlint --deny-warnings",
     "tipos": "tsc",
-    "testes": "node --test --test-timeout=60000 --test-force-exit \"testes/**/*.test.ts\""
+    "testes:mp4": "node --test --test-force-exit testes/mp4.demorado.ts",
+    "testes":"node --test --test-timeout=60000 --test-force-exit \"testes/**/*.test.ts\""
   },
   "dependencies": {
     "@modelcontextprotocol/server": "2.6.0",
