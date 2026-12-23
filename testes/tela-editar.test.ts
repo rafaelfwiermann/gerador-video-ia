@@ -147,6 +147,11 @@ test('fotos: a busca, a do computador e uma foto em cena que não tinha', async 
   await campo.uploadFile(png);
   await salvo('foto do computador', async () => (await ler()).midias.some((m) => m.nome === 'Minha praia' && m.licenca.uso === 'proprio'));
 
+  await salvo('foto do computador na cena', async () => {
+    const minha = (await ler()).midias.find((m) => m.nome === 'Minha praia');
+    return minha !== undefined && (await midiaDaFoto()) === minha.id;
+  });
+
   // Cena sem foto: a foto entra atrás do texto, nunca por cima.
   const { versao } = await ler();
   await pagina.evaluate(`fetch('/api/alterar_cena', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ video: ${JSON.stringify((await ler()).id)}, versaoLida: ${versao}, cena: 'janela', tirar: ['foto-3'] }) })`);

@@ -103,7 +103,11 @@ const igual = (a, b) => JSON.stringify(a) === JSON.stringify(b);
  */
 export function diferencas(antes, agora) {
   const lista = [];
-  const somar = (onde, a, b, cena = null) => lista.push({ onde, de: a, para: b, cena });
+  const somar = (onde, a, b, cena = null) => {
+    // Mudou só por dentro (a posição da mesma palavra, por exemplo): para a pessoa, nada mudou.
+    if (a !== undefined && a === b) return;
+    lista.push({ onde, de: a, para: b, cena });
+  };
   const [x, y] = [antes.dados, agora.dados];
   const [ax, ay] = [x.ajustes, y.ajustes];
   const valor = (onde, a, b, mostrar = String) => !igual(a, b) && somar(onde, mostrar(a), mostrar(b));
