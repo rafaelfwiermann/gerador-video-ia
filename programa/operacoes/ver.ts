@@ -11,6 +11,8 @@ import { operacao, type Contexto, type Imagem } from './tipos.ts';
 
 const ver = { quem: 'todos', so_leitura: true } as const;
 const ESPERA = 100_000;
+/** Quantos instantes cabem em uma conferência sem passar da espera. */
+const MEDIDAS = 60;
 
 const Cedo = z.number().min(0).max(5);
 const Onde = {
@@ -37,19 +39,22 @@ function escolherInstante(linha: LinhaDoTempo, o: { cena?: string | undefined; p
 }
 
 /** Faz um trabalho leve sobre a página montada e espera o resultado. */
-async function naMontagem<T extends Record<string, unknown>>(
+async function naMontagem<T>(
   ctx: Contexto,
   video: Video,
   fazer: (montagem: string, trabalho: ContextoDoTrabalho) => Promise<T>,
 ): Promise<T> {
   if (!video.cenas.length) throw new ErroDoPedido('invalido', 'O vídeo ainda não tem cenas.', 'Use salvar_roteiro ou criar_cena.');
+  // O resultado fica fora do trabalho: a fila é mostrada a todos, e imagens ali pesariam em cada aviso.
+  let feito: { valor: T } | null = null;
   const t = ctx.fila.adicionar({ video: video.id, tipo: 'quadros', faixa: 'leve' }, async (trabalho) => {
     const montagem = `${trabalho.pasta}/montagem`;
     await prepararMontagem(ctx.guarda, video, montagem);
-    return fazer(montagem, trabalho);
+    feito = { valor: await fazer(montagem, trabalho) };
+    return {};
   });
   const fim = await ctx.fila.esperar(t.id, ESPERA);
-  if (fim.estado === 'pronto') return fim.resultado as T;
+  if (fim.estado === 'pronto' && feito) return (feito as { valor: T }).valor;
   ctx.fila.cancelar(t.id);
   throw new ErroDoPedido('falhou', fim.erro ?? 'Demorou demais para desenhar o quadro.', 'Tente de novo. Se repetir, use verificar.');
 }
@@ -115,7 +120,11 @@ export const operacoesDeVer = [
     async fazer(ctx, { video: id, cena }) {
       const video = await ctx.guarda.ler(id);
       const cenas = linhaDoTempo(video).cenas.filter((c) => cena === undefined || c.id === cena);
-      const instantes = cenas.flatMap((c) => [0.35, 0.65, 0.93].map((k) => c.inicio + c.duracao * k)).slice(0, 60);
+      // Vídeo longo: menos medidas por cena, para nenhuma cena ficar de fora calada.
+      const medidas = cenas.slice(0, MEDIDAS);
+      const semMedir = cenas.slice(MEDIDAS).map((c) => c.id);
+      const pontos = cenas.length * 3 <= MEDIDAS ? [0.35, 0.65, 0.93] : cenas.length * 2 <= MEDIDAS ? [0.5, 0.93] : [0.93];
+      const instantes = medidas.flatMap((c) => pontos.map((k) => c.inicio + c.duracao * k));
       if (!instantes.length) throw new ErroDoPedido('nao_encontrado', 'Não há cena para conferir.', 'Use ler_video para ver as cenas.');
       const { achados } = await naMontagem(ctx, video, async (montagem, trabalho) => ({
         achados: await ctx.encaixes.quadros.conferir({ montagem, instantes }, trabalho),
@@ -128,8 +137,10 @@ export const operacoesDeVer = [
         instante,
       }));
       return {
-        dados: { versao: video.versao, medidos: instantes.length, problemas },
-        proximo: problemas.length ? 'Corrija as peças apontadas com alterar_cena e confira de novo.' : 'Nada medido fora do lugar. Olhe também com folha_de_quadros.',
+        dados: { versao: video.versao, medidos: instantes.length, ...(semMedir.length ? { cenasSemMedir: semMedir } : {}), problemas },
+        proximo: semMedir.length
+          ? `${semMedir.length} cena(s) ficaram sem medir, listadas em cenasSemMedir. Peça de novo com cada uma no campo cena.`
+          : problemas.length ? 'Corrija as peças apontadas com alterar_cena e confira de novo.' : 'Nada medido fora do lugar. Olhe também com folha_de_quadros.',
       };
     },
   }),

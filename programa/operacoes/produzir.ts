@@ -158,9 +158,9 @@ async function gerarMp4(ctx: Contexto, video: Video): Promise<Trabalho> {
   }
   const { exportador } = ctx.encaixes;
   return ctx.fila.adicionar({ video: video.id, tipo: 'mp4', faixa: 'pesada' }, async (trabalho) => {
-    // Pode ter esperado na fila: confere de novo se é o vídeo que a pessoa viu.
+    // Pode ter esperado na fila: confere tudo de novo, inclusive se os arquivos são os que a pessoa viu.
     const hoje = await ctx.guarda.ler(video.id);
-    await conferirAprovacao(ctx, hoje);
+    await conferirParaMp4(ctx, hoje);
     const montagem = join(trabalho.pasta, 'montagem');
     await prepararMontagem(ctx.guarda, hoje, montagem);
     const { arquivo } = await exportador.exportar({ montagem }, trabalho);
