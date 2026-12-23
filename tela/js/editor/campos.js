@@ -80,7 +80,7 @@ export function campoDeTexto({ nome, linhas = 1, ler, salvar, aoDigitar, enterSa
   no.setAttribute('aria-label', nome);
   let base = ler() ?? '';
   no.value = base;
-  let salvando = false;
+  let perguntando = false;
   const aviso = el('p', 'aviso-ia');
   const campo = {
     no,
@@ -100,24 +100,29 @@ export function campoDeTexto({ nome, linhas = 1, ler, salvar, aoDigitar, enterSa
   no.addEventListener('input', () => aoDigitar?.(no.value));
   async function terminar() {
     const novo = no.value.trim();
-    if (salvando || novo === base) return;
+    if (perguntando || novo === base) return;
     if (!novo && !podeVazio) {
       no.value = base;
       return;
     }
     const hoje = ler();
-    if (hoje !== null && hoje !== base && hoje !== novo && !(await decidirConflito({ minha: novo, deles: hoje }))) {
-      base = hoje;
-      no.value = hoje;
-      aviso.remove();
-      return;
+    if (hoje !== null && hoje !== base && hoje !== novo) {
+      perguntando = true;
+      const meu = await decidirConflito({ minha: novo, deles: hoje });
+      perguntando = false;
+      if (!meu) {
+        base = hoje;
+        no.value = hoje;
+        aviso.remove();
+        return;
+      }
     }
-    salvando = true;
-    const deu = await salvar(novo);
-    salvando = false;
-    // Se não salvou, o texto digitado fica no campo para a pessoa tentar de novo.
-    if (deu !== false) base = novo;
+    // Salvar pode demorar (a voz é gravada junto), e a pessoa já pode estar escrevendo de novo neste campo.
+    const velha = base;
+    base = novo;
     aviso.remove();
+    // Se não salvou, o texto digitado fica no campo para a pessoa tentar de novo.
+    if ((await salvar(novo)) === false && base === novo) base = velha;
   }
   no.addEventListener('blur', terminar);
   no.addEventListener('keydown', (e) => {

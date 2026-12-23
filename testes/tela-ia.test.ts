@@ -109,6 +109,7 @@ test('histórico em português, e desfazer com conflito pergunta antes', async (
   assert.equal(linhas[0], 'Mudou o texto na cena 1');
   assert.equal(linhas[1], 'Mudou o texto e o tamanho na cena 1');
   await pagina.evaluate("document.querySelectorAll('.hist')[1].click()");
+  await clicar(pagina, 'Desfazer só esta');
   await clicar(pagina, 'Desfazer o resto');
   await ate(pagina, "document.querySelector('#recados').textContent.includes('Só essa mudança foi desfeita')", 'desfazer');
   assert.equal(await texto(0, 'titulo'), 'Segundo', 'o que veio depois fica');

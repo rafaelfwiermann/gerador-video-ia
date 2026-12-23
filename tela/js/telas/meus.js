@@ -161,10 +161,8 @@ export async function telaMeus(lugar) {
       `“${v.titulo}” foi para a lixeira.`,
       'Desfazer',
       async () => {
-        const { dados } = await pedir('listar_lixeira');
-        const item = dados?.videos.find((x) => x.item.startsWith(v.video))?.item;
-        const volta = item ? await pedir('recuperar_video', { item }) : null;
-        if (!volta?.ok) recado(volta?.erro.mensagem ?? 'Não achei o vídeo na lixeira.');
+        const volta = await pedir('recuperar_video', { item: r.dados.item });
+        if (!volta.ok) recado(volta.erro.mensagem);
         void ler();
       },
       9000,

@@ -78,8 +78,12 @@ test('lista: procura, muda o nome, manda para a lixeira e mostra o vídeo que n�
 
   await clicar(pagina, 'Mais ações para Café e sono');
   await clicar(pagina, 'Apagar');
-  await clicar(pagina, 'Apagar', 'dialog');
   await ate(pagina, "document.querySelectorAll('.fita').length === 0", 'sair da lista');
+  await clicar(pagina, 'Desfazer', '#recados');
+  await ate(pagina, "document.querySelectorAll('.fita').length === 1", 'voltar da lixeira');
+  await clicar(pagina, 'Mais ações para Café e sono');
+  await clicar(pagina, 'Apagar');
+  await ate(pagina, "document.querySelectorAll('.fita').length === 0", 'sair de novo');
   assert.deepEqual((await guarda.listar()).map((v) => v.titulo), ['Rios que voam']);
   assert.deepEqual(erros, []);
 });
