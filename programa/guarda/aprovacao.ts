@@ -24,8 +24,14 @@ const conteudo = (video: Video, oQue: Aprovavel): string =>
 
 const arquivo = (guarda: Guarda, video: Video) => join(guarda.pasta(video.id), 'aprovacoes.json');
 
-const lerTodas = async (guarda: Guarda, video: Video): Promise<Aprovacao[]> =>
-  ((await lerJson(arquivo(guarda, video))) as Aprovacao[] | null) ?? [];
+/** Arquivo ilegível vale como "sem aprovação": trava o MP4, mas nunca impede de abrir ou listar os vídeos. */
+async function lerTodas(guarda: Guarda, video: Video): Promise<Aprovacao[]> {
+  const lido = await lerJson(arquivo(guarda, video)).catch((erro: unknown) => {
+    if (erro instanceof SyntaxError) return null;
+    throw erro;
+  });
+  return Array.isArray(lido) ? (lido as (Aprovacao | null)[]).filter((a) => a !== null) : [];
+}
 
 export async function aprovar(guarda: Guarda, video: Video, oQue: Aprovavel): Promise<void> {
   const nova = { oQue, versao: video.versao, impressao: conteudo(video, oQue), quando: new Date().toISOString() };
