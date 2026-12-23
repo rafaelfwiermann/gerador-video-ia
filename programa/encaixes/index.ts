@@ -1,6 +1,7 @@
 import { join } from 'node:path';
 import type { Ajustes } from '../ajustes/ajustes.ts';
 import { escritorClaude } from './escritor-claude.ts';
+import { exportadorHyperframes } from './exportador.ts';
 import { hyperframes } from './hyperframes.ts';
 import { imagensReais } from './imagens.ts';
 import { motor3dDeMentira, palavrasDeMentira, vozDeMentira } from './mentira.ts';
@@ -29,5 +30,5 @@ export const encaixesAtuais = (casa: string, ajustes: Ajustes): Encaixes => ({
   // Sem o motor instalado (npm run motor3d), o resto do programa continua funcionando.
   motor3d: motorInstalado() ? motor3d(process.env['GERADOR_3D'] === 'rascunho' ? 'rascunho' : 'normal') : motor3dDeMentira,
   quadros: hyperframes(casa),
-  exportador: null, // o MP4 final ainda não está ligado
+  exportador: exportadorHyperframes(casa),
 });
