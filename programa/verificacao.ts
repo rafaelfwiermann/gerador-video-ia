@@ -80,11 +80,12 @@ export function problemas(video: Video): Problema[] {
       if (cena.animacao.codigo) {
         novo('olhar', 'codigo_ignorado', `A ${nome} foi feita com código, que o programa não usa mais. O desenho é montado pelas ações, câmera e lugar.`, 'Confira se a cena continua como você quer; mude as ações se precisar.', { cena: cena.id });
       }
-    } else if (!cena.elementos.length) {
+    } else if (!cena.elementos.length && !cenasSemFoto.includes(cena)) {
       novo('arrumar', 'cena_vazia', `Não aparece nada na ${nome}.`, 'Coloque uma foto, um texto ou outro elemento com alterar_cena.', { cena: cena.id });
     }
     if (cenasSemFoto.includes(cena)) {
-      novo('olhar', 'sem_foto', `A ${nome} ainda não tem a foto pedida: "${cena.tipo === 'imagens_reais' ? cena.busca.split('|').at(-1)?.trim() : ''}".`, 'Use produzir para o programa procurar, ou escolha uma com buscar_imagens.', { cena: cena.id });
+      // Um aviso só. Sem mais nada na tela, a falta da foto impede o MP4; com texto, é só para olhar.
+      novo(cena.elementos.length ? 'olhar' : 'arrumar', 'sem_foto', `A ${nome} ainda não tem a foto pedida: "${cena.tipo === 'imagens_reais' ? cena.busca.split('|').at(-1)?.trim() : ''}".`, 'Use produzir para o programa procurar, ou escolha uma com buscar_imagens.', { cena: cena.id });
     }
     if (noTempo.duracao < 1.2) {
       novo('olhar', 'cena_curta', `A ${nome} dura só ${noTempo.duracao} s.`, 'Aumente duracaoMinima.', { cena: cena.id });

@@ -204,8 +204,12 @@ export async function telaAjustes(lugar) {
     if (document.activeElement?.closest('.aj-chave') && $('.aj-chave input', tudo)?.value) return;
     const foco = document.activeElement;
     const nomeDoFoco = tudo.contains(foco) ? foco.getAttribute('aria-label') || foco.closest('label')?.textContent : null;
-    const { conexoes, preferencias, padroes, voz, podeGuardarChave } = r.dados;
-    const nos = [];
+    const { conexoes, preferencias, padroes, voz, podeGuardarChave, avisos = [] } = r.dados;
+    const nos = avisos.map((a) => {
+      const aviso = el('p', 'aj-mensagem', esc(a));
+      aviso.setAttribute('role', 'alert');
+      return aviso;
+    });
     for (const grupo of new Set(conexoes.map((c) => c.grupo))) {
       const no = secao(GRUPOS[grupo] ?? grupo);
       const lista = el('div', 'aj-lista');

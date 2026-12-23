@@ -203,10 +203,18 @@ export async function animarCenas(ctx: Contexto, video: string, trabalho: Contex
   const agora = cenasQueFaltam(ctx, await ctx.guarda.ler(video));
   for (const [n, { id }] of agora.entries()) {
     trabalho.sinal.throwIfAborted();
-    const parte = (f: number, texto: string) => trabalho.progresso((n + f) / agora.length, texto);
-    parte(0, `Animando a cena ${n + 1} de ${agora.length}`);
     // Vale o último pedido: a cena pode ter mudado enquanto as outras eram feitas.
     const hoje = await ctx.guarda.ler(video);
+    // O mesmo recado do editor: qual cena, quantas depois dela e quanto falta.
+    const numero = hoje.cenas.findIndex((c) => c.id === id) + 1;
+    const duracoes = new Map(linhaDoTempo(hoje).cenas.map((c) => [c.id, c.duracao]));
+    const depois = agora.length - n - 1;
+    const parte = (f: number) => {
+      const falta = agora.slice(n).reduce((s, c, i) => s + (duracoes.get(c.id) ?? 0) * (i ? 1 : 1 - f), 0) * ctx.fila.ritmo.desenho;
+      const quanto = falta < 90 ? `${Math.max(1, Math.round(falta))} s` : `${Math.round(falta / 60)} min`;
+      trabalho.progresso((n + f) / agora.length, `Desenhando a cena ${numero}${depois ? ` e mais ${depois}` : ''} · ${quanto}`);
+    };
+    parte(0);
     const cena = cenasQueFaltam(ctx, hoje).find((c) => c.id === id);
     if (!cena || !temVoz(hoje, cena)) {
       mudaramNoMeio++;

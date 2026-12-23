@@ -26,6 +26,7 @@ import {
   mudarTrilha,
   pontoMaisPerto,
   prender,
+  trocarMusica,
 } from './acoes.js';
 import { cenaAtual, cenaEm, cenaPorId, ed, nomeDaCena, pecaEscolhida, pecasDaCena, selecionar, somEscolhido } from './estado.js';
 import { abrirNovaCena } from './nova-cena.js';
@@ -56,6 +57,11 @@ export function apagarEscolhido() {
   if (sel?.tipo === 'som') return apagarSom(sel.cena, sel.id);
   // Só a fala: sem isto, apagar levaria a cena inteira, com as outras falas junto.
   if (sel?.tipo === 'fala') return apagarFala(cenaPorId(sel.cena), sel.id);
+  // Com a música escolhida, apagar tira a música, nunca a cena da agulha.
+  if (sel?.tipo === 'musica') {
+    selecionar(null, { aba: 'sons' });
+    return trocarMusica(null);
+  }
   const peca = pecaEscolhida();
   if (peca) return apagarPeca(sel.cena, peca.id, nomeDaPeca(peca, atual.dados.midias));
   return sel ? apagarCena(sel.cena) : null;
@@ -96,7 +102,7 @@ export function linha(base) {
   if (idDaMusica) {
     const m = atual.dados.midias.find((x) => x.id === idDaMusica);
     const dura = Math.min(musica?.duracao ?? m?.duracao ?? total, total);
-    pistas.get('musica').append(clipe({ classe: 'c-musica', nome: m ? nomeDoSom(m.nome) : 'Música', inicio: 0, duracao: dura, som: 'musica', aoEscolher: () => selecionar(null, { aba: 'sons' }) }));
+    pistas.get('musica').append(clipe({ classe: 'c-musica', nome: m ? nomeDoSom(m.nome) : 'Música', inicio: 0, duracao: dura, som: 'musica', aoEscolher: () => selecionar({ tipo: 'musica' }, { aba: 'sons' }) }));
   }
 
   const legenda = pista('legenda', 't-legenda', !atual.dados.ajustes.legenda.ligada);

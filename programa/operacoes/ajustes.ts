@@ -4,6 +4,7 @@ import { ErroDoPedido } from '../erros.ts';
 import { novoId } from '../guarda/ids.ts';
 import { Animacao, Licenca, Mixagem, Personagem, Som, type Personagem as UmPersonagem, type Video } from '../modelo/esquema.ts';
 import { arquivosDoHtml } from '../modelo/html-seguro.ts';
+import { temImagem } from '../modelo/percorrer.ts';
 import { acharCena, ParaMudar, respostaDoVideo } from './comum.ts';
 import { operacao } from './tipos.ts';
 
@@ -200,7 +201,9 @@ export const operacoesDeAjuste = [
         for (const c of v.cenas) {
           const noHtml = c.elementos.find((e) => e.tipo === 'html' && arquivosDoHtml(e.codigo).includes(arquivo));
           if (noHtml) throw new ErroDoPedido('invalido', `A mídia está dentro do código do elemento ${noHtml.id}, na cena ${c.id}.`, 'Mude esse elemento primeiro.');
+          const tinha = temImagem(c);
           c.elementos = c.elementos.filter((e) => !('midia' in e) || e.midia !== midia);
+          if (c.tipo === 'imagens_reais' && tinha && !temImagem(c)) c.busca = '';
           c.sons = c.sons.filter((s) => s.midia !== midia);
         }
         if (v.musica.midia === midia) v.musica.midia = null;
