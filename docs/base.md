@@ -17,10 +17,12 @@ Os vídeos ficam em `videos/`, fora do Git. A variável `GERADOR_PASTA` troca o 
 
 1. **Um arquivo é a verdade:** `videos/<id>/video.json`. O HTML do HyperFrames é gerado dele a cada uso e nunca é editado, então remontar não apaga ajuste. Ao lado fica `video.copia.json`, usada sozinha se o primeiro ficar ilegível.
 2. **Ninguém digita segundos.** Tudo entra no começo ou no fim da cena, ou preso a uma palavra: `{"em":"palavra","fala":"f1","palavra":"sino","vez":1}`. Os instantes saem da voz (`programa/modelo/tempo.ts`).
-3. **Toda mudança leva `versaoLida`.** Se alguém mudou antes, ela é recusada (`versao_velha`) com a lista do que mudou.
+3. **Toda mudança leva `versaoLida`.** Se alguém mudou antes, ela é recusada (`versao_velha`) com a lista do que mudou. Voz ou desenho que ficou pronto não conta: quem edita durante a geração não é recusado. Só `aprovar` exige a versão exata.
 4. **Desfazer tira só uma mudança.** Se alguém mexeu no mesmo ponto depois, nada é desfeito e vem `conflito`. Mostre à pessoa e, se ela quiser, repita com `emConflito: "manter_posteriores"`. Desfazer um "desfazer" refaz.
 5. **Só a pessoa aprova.** A aprovação vale para aquele conteúdo; qualquer mudança a derruba. Sem ela não há MP4.
-6. **Toda resposta traz `proximo`:** o passo seguinte, em português, pronto para mostrar.
+6. **Nada é feito duas vezes.** Cada voz e cada desenho fica guardado pelo pedido que o gerou (texto, voz, ações, câmera, cenário, tempos). Voltou ao mesmo pedido, por desfazer ou por escrever igual, ele volta na mesma hora.
+7. **O desenho antigo fica na tela** até o novo ficar pronto, com um aviso na prévia. Só a aprovação e o MP4 exigem o novo.
+8. **Toda resposta traz `proximo`:** o passo seguinte, em português, pronto para mostrar.
 
 ## Como a tela conversa com o servidor
 
@@ -45,6 +47,10 @@ async function pedir(operacao, corpo) {
 }
 ```
 
+Em `ler_cena` e em `ler_video` com `completo`, cada fala traz `voz` e cada cena animada traz `desenho`: `pronta`, `antiga` (mudou depois; o desenho antigo segue tocando) ou `falta`.
+
+Pedir `gerar` de novo durante um trabalho devolve o mesmo trabalho se ele já cobre tudo; se a cena mudou, entra outro na fila e vale o último pedido.
+
 Quando chegar um aviso `video` com versão maior que a sua, leia o vídeo de novo: pode ter sido a IA ou o fim de uma gravação.
 
 ### Prévia tocando
@@ -67,14 +73,17 @@ previa.postMessage({ para: 'previa', pedido: 'experimentar', peca: 't1', estilo:
 
 | Na tela | Operação |
 |---|---|
-| Criar | `opcoes`, `criar_video`, `salvar_roteiro`, `gerar` (`vozes`) |
-| Meus vídeos | `listar_videos`, `apagar_video` (vai para a lixeira) |
+| Criar | `opcoes`, `criar_do_tema`, `acompanhar_geracao`, `aprovar` (`roteiro`) |
+| Escrever o próprio roteiro | `criar_video`, `salvar_roteiro`, `produzir` |
+| Meus vídeos | `listar_videos`, `copiar_video`, `apagar_video` (vai para a lixeira), `listar_lixeira`, `recuperar_video` |
 | Trocar a fala | `alterar_cena` com `ajustes: [{"id":"f1","texto":"..."}]`, depois `gerar` (`vozes`) |
 | Mudar texto, tamanho, cor ou lugar | `alterar_cena` com `ajustes` |
 | Prender à palavra, com as palavras na linha do tempo | `linha_do_tempo`, `prender` |
 | Dividir, duplicar, apagar, mudar a ordem | `dividir_cena`, `duplicar_cena`, `apagar_cena`, `mover_cena` |
 | Trocar foto | `buscar_imagens`, `usar_imagem`, `alterar_cena` |
-| Sons, visual, legenda | `alterar_cena` (sons da cena), `ajustar_video` (volumes, música, estilo, legenda) |
+| Sons, visual, legenda | `alterar_cena` (sons da cena), `aparar_som`, `dividir_som`, `ajustar_trilha` (volume e mudo), `ajustar_video` (música, estilo, legenda) |
+| Elenco | `mudar_personagem` |
+| Lugar, hora e clima | `mudar_cenario` |
 | Pontos para arrumar | `verificar` (na hora) e `conferir_imagem` (mede a imagem, alguns segundos) |
 | Desfazer e histórico | `historico`, `desfazer` |
 | Conferir e gerar MP4 | `aprovar` (`voz` ou `video`), `gerar` (`mp4`), `acompanhar_geracao`, `cancelar_geracao` |
@@ -86,6 +95,67 @@ Botões de desfazer e refazer: `historico` devolve `botoes: { desfazer, refazer 
 
 Para ter o que mostrar: `criar_exemplo` com `sino_da_padaria` ou `de_onde_vem_a_chuva`.
 
+## Operações da tela aprovada (#36)
+
+Contrato fechado. "Etapa" diz em que PR cada uma chega; `GET /api` mostra as que já existem no programa ligado. As que mudam o vídeo pedem também `video` e `versaoLida`; as marcadas com * pedem só `video`.
+
+| Etapa | Operação | Campos | Volta em `dados` |
+|---|---|---|---|
+| 1 | `mudar_personagem` | `personagem` e o que muda: `nome`, `voz`, `velocidade`, `volume`, `mudo`, `roupa`, `cor`, `jeito`, `aparencia` | `personagem` |
+| 1 | `ajustar_trilha` | `trilha` (`narracao`, `personagens`, `efeitos`, `musica` ou `personagem:ID`), `volume`, `mudo` | `mixagem` |
+| 1 | `aparar_som` | `cena`, `som`, `corte`, `duracao` (segundos dentro do arquivo; `null` vai até o fim) | |
+| 1 | `dividir_som` | `cena`, `som`, `em` (segundos desde o começo do trecho) | `somNovo` |
+| 1 | `mudar_cenario` | `cenas` (sem ele, todas as animadas), `lugar`, `hora`, `clima`, `cenario` | |
+| 1 | `corrigir_licenca` | `midia`, `licenca` (só o que muda) | `licenca` |
+| 1 | `tirar_midia` | `midia` | |
+| 2 | `criar_do_tema` (sem `video`) | `tema`, `tipo`, `duracao` (15 a 600 s), `formato`, `visual`, `narrador` (id de voz), `personagens`, `conferirRoteiro` (padrão `true`) | `video`, `trabalho`. Com `conferirRoteiro: false`, o resultado do trabalho traz `trabalhoSeguinte` |
+| 2 | `reescrever_roteiro` | `pedido` (o que mudar, em texto), `duracao` | `trabalho` |
+| 2 | `aprovar` com `oQue: "roteiro"` (só a pessoa) | | `aprovado`, `trabalho`: vozes, fotos e desenhos começam sozinhos |
+| 2 | `produzir` * | | `trabalho`: faz tudo que falta, na ordem |
+| 3 | `copiar_video` * | `titulo` | `video` (o novo) |
+| 3 | `listar_lixeira` (sem `video`) | | `videos: [{ item, video, titulo, quando }]`. `apagar_video` também devolve o `item`, para um botão "desfazer" |
+| 3 | `recuperar_video` (sem `video`) | `item` | `video` |
+| 3 | `exportar_legenda` * | `formato` (`srt` ou `vtt`) | `nome`, `texto`, `medida` (`false`: falta voz, os tempos vão mudar) |
+| 3 | `exportar_creditos` * | | `nome`, `texto`, `faltam` |
+| 3 | `consertar_aviso` | `aviso` (o `id` que vem em `verificar`) ou `todos` | `feito`, `trabalho` se precisar gerar |
+| 3 | `aceitar_aviso` (só a pessoa) | `aviso`, `aceito` (padrão `true`) | |
+| 4 | `andamento` * | | `pecas: [{ tipo, cena, fala, estado, temAntiga, erro, faltaSegundos }]`, `faltaSegundos` |
+| 4 | `voltar_para` | `mudanca` (número do histórico) | |
+| 4 | `regravar_fala` * | `fala` | `trabalho` |
+| 4 | `ouvir_voz` (sem `video`, só a pessoa) | `voz`, `velocidade`, `texto` | `som` (WAV em base64), `duracao` |
+
+Campos novos em peças que já existiam, todos por `alterar_cena`:
+
+- **Ação:** `expressao`, em texto livre (alegre, triste, surpreso...).
+- **Câmera:** `plano: "de_baixo"`. "Seguindo" é `movimento: "acompanha"`.
+- **Cenário da cena:** `lugar`, `hora` (`manha`, `tarde`, `noite`) e `clima` (`limpo`, `neve`, `vento`, `chuva`). `cenario` guarda o resto da descrição.
+- **Som:** `corte`, `duracao` e `atraso`. O `atraso` é do programa: mantém junto um som dividido.
+- **Cena de fotos:** `busca`, o texto que `produzir` usa para achar a foto (muda em `campos`).
+- **Foto (etapa 4):** `zoom`, de 1 a 3.
+
+### O que está sendo refeito
+
+`andamento` lista só o que falta: `tipo` (`voz`, `foto` ou `desenho`) e `estado` (`falta`, `na_fila`, `fazendo` ou `falhou`, com o motivo em `erro`). Lista vazia: tudo pronto. Os segundos são aproximados e se acertam com o uso. Leia de novo a cada aviso `trabalho`.
+
+Uma peça que falha não para as outras; depois de três falhas seguidas o trabalho para, porque o problema é o motor. O que ficou pronto entra, e `produzir` refaz só o que falta.
+
+### Avisos
+
+`verificar` traz em cada problema: `id`, `nivel`, `texto`, `resolver`, `conserto` (o texto do botão, ou `null` se precisa de uma escolha) e `aceito`. Esconda os aceitos. `aceitar_aviso` só vale para `olhar`; se o motivo mudar, o aviso volta. Aceitar não derruba a aprovação do vídeo.
+
+### Criar com um clique
+
+1. `criar_do_tema` responde na hora, com o vídeo ainda vazio e o trabalho `roteiro` (cerca de 20 s para 30 s de vídeo).
+2. O roteiro pronto fica esperando o OK: `aprovado.roteiro` é `null` e nenhuma fala tem voz.
+3. `aprovar` com `oQue: "roteiro"` começa o trabalho `produzir`: vozes, fotos, desenhos. Mudar uma fala derruba o OK do roteiro, mas não para o que já anda.
+4. Foto que não se acha não derruba o resto: vira o aviso `sem_foto`.
+
+Se o roteiro falhar, o vídeo continua na lista, vazio; `reescrever_roteiro` tenta de novo. Se alguém mexer nas cenas enquanto ele é escrito, nada é trocado.
+
+Quem escreve é o Claude Code instalado no computador, com a conta em que a pessoa já entrou. Ele recebe só texto e devolve só texto: sem ferramentas, arquivos, MCP ou chave de API, e a resposta é conferida pelo formato em `programa/modelo/roteiro.ts`. Usa o limite do plano da pessoa. `GERADOR_MODELO` troca o modelo (padrão: `sonnet`) e `GERADOR_CLAUDE`, o caminho do programa.
+
+Em `ajustar_video`, um personagem enviado troca o antigo por inteiro. Para mudar um campo só, use `mudar_personagem`; para volume e mudo, `ajustar_trilha`.
+
 ## Imagens reais (já ligada)
 
 `buscar_imagens` procura no Wikimedia Commons, no Pexels (só com chave) e no Openverse. `usar_imagem` baixa o arquivo para a pasta do vídeo. Só entra domínio público, CC0, CC BY e a licença do Pexels.
@@ -93,11 +163,54 @@ Para ter o que mostrar: `criar_exemplo` com `sino_da_padaria` ou `de_onde_vem_a_
 - **Texto da busca:** alternativas separadas por `|`, da específica à ampla: `Mercado Ver-o-Peso Belém | feira de peixe | fish market`.
 - **Cada achado traz:** título, autor, licença com link, página, data, `credito` (linha pronta), `precisaDeCredito` e `avisos`. Os avisos gerais (fonte fora, sem chave) vêm no primeiro.
 - **`miniatura`** é um link da fonte, só para a lista de escolha. A prévia e o vídeo usam sempre o arquivo baixado.
-- **Créditos do vídeo:** `creditosDoVideo(mídias)`, em `programa/encaixes/imagens.ts`. Ainda falta uma operação que entregue esse texto à tela e à IA.
+- **Créditos do vídeo:** `creditosDoVideo(mídias)`, em `programa/encaixes/imagens.ts`. A operação `exportar_creditos` entrega esse texto.
 - **Vídeos curtos:** a peça já busca e baixa (`tipo: "video"`), mas `buscar_imagens` ainda não pede vídeo e `usar_imagem` ainda recusa.
-- **Escolhas da pessoa:** em `videos/_imagens/config.json` (fora do Git): `{"pexelsChave": "...", "aceitarCompartilhaIgual": false}`. A chave também vale pela variável `PEXELS_API_KEY`.
+- **Escolhas da pessoa:** chave do Pexels, fontes ligadas e compartilha-igual ficam nas [Configurações](#configurações-50). O que estava em `videos/_imagens/config.json` ou na variável `PEXELS_API_KEY` é trazido uma vez, ao ligar o programa, e a chave sai do arquivo antigo.
 - **Limites:** o Openverse sem chave aceita cerca de 10 buscas por dia; o programa só o usa quando falta resultado. O Wikimedia pede um contato na identificação; o programa manda uma genérica, e a fonte pode passar a recusar. As buscas ficam guardadas por 24 h.
 - O programa não olha a imagem: confira antes de aprovar. A [prova com cinco assuntos](../programa/encaixes/imagens-prova.md) mostra o que esperar.
+
+## Configurações (#50)
+
+Nenhuma destas operações pede `video` ou `versaoLida`: valem para o programa todo e não entram no histórico dos vídeos.
+
+| Operação | Quem | Campos | Volta em `dados` |
+|---|---|---|---|
+| `ler_configuracoes` | todos | | `conexoes`, `preferencias`, `padroes`, `voz`, `podeGuardarChave` |
+| `salvar_chave` | só a pessoa | `conexao`, `chave` | `conexao` (já testada) |
+| `testar_conexao` | só a pessoa | `conexao` | `conexao` |
+| `apagar_chave` | só a pessoa | `conexao` | `conexao` |
+| `ligar_conexao` | todos | `conexao`, `ligada` | `conexao` |
+| `mudar_preferencias` | todos | só o que muda: `aceitarCompartilhaIgual`, `modeloDeEscrita` (`haiku`, `sonnet`, `opus`), `vozPadrao` (id de voz ou `null`) | `preferencias` |
+| `mudar_padroes` | todos | só o que muda: `tipo`, `formato`, `duracao`, `estilo`, `conferirRoteiro` | `padroes` |
+| `estado_do_programa` | todos | | `versao`, `espaco: { videos, lixeira, sobras }` em bytes, `navegadorDeDesenho` (`true` se instalado); para a tela, também `pasta` |
+| `limpar_sobras` | só a pessoa | | `liberado` em bytes |
+
+Cada conexão vem assim:
+
+```json
+{
+  "id": "pexels",
+  "nome": "Pexels",
+  "grupo": "imagens",
+  "paraQue": "Fotos e vídeos de banco, com licença livre.",
+  "ligada": true,
+  "usaChave": true,
+  "chave": { "final": "x7Qa", "quando": "2026-12-23T12:00:00.000Z" },
+  "ondePegar": "https://www.pexels.com/api/",
+  "situacao": "funcionando",
+  "mensagem": "Respondeu ao teste.",
+  "testadaEm": "2026-12-23T12:00:05.000Z"
+}
+```
+
+- `situacao`: `funcionando`, `sem_teste`, `sem_chave`, `no_limite`, `com_erro` ou `desligada`. Mostre `mensagem` junto.
+- `grupo`: `imagens` ou `escrita`. Mostre os grupos que vierem: um serviço novo (outra fonte, imagem ou vídeo com IA) aparece na lista sem mudar a tela, e só entra nela quando funcionar.
+- `chave` é `null` se não há chave. `final` são as 4 últimas letras e só vai para a tela, nunca para a IA. A chave inteira não volta em resposta nenhuma: o campo de colar começa sempre vazio.
+- `podeGuardarChave: false` quer dizer que este computador não tem a proteção do Windows; esconda o campo da chave.
+- O aviso `configuracoes`, em `/eventos`, chega quando algo muda. Ele vem vazio: leia de novo.
+- As chaves ficam em `%LOCALAPPDATA%\GeradorDeVideo` (troque com `GERADOR_AJUSTES`; **use uma pasta provisória nos testes**), fechadas pela proteção do Windows para o usuário atual. Uma IA com acesso livre ao computador, rodando como o mesmo usuário, conseguiria abri-las por fora do programa.
+- Serviço novo é mais um item em `programa/ajustes/conexoes.ts`, com um teste que fale de verdade com ele.
+- Os padrões valem para `criar_do_tema` e `criar_video` quando o campo não é enviado.
 
 ## O que ainda é de mentira
 
@@ -107,7 +220,7 @@ Os formatos estão em `programa/encaixes/tipos.ts`. Ligar uma peça real é escr
 |---|---|---|
 | Voz | apitos | texto, jeito, voz e velocidade; devolve um WAV |
 | Instante das palavras | conta de letras | o WAV e as palavras; devolve início e fim de cada uma, na mesma ordem |
-| Motor 3D | quadrados coloridos | a cena, com falas, ações e câmera já em segundos; devolve um bloco de vídeo sem voz, música ou legenda |
+| Motor 3D | quadrados coloridos | a cena, com lugar, hora, clima, aparência, expressão, falas, ações e câmera já em segundos; devolve um bloco de vídeo sem voz, música ou legenda |
 | MP4 final | desligado | a pasta montada; devolve o MP4 |
 
 Voz ou animação feita por peça de mentira impede a aprovação do vídeo. O campo `codigo` da cena animada é programa: a peça real precisa rodá-lo isolado, sem internet e só na pasta do trabalho.

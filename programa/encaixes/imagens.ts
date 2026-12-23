@@ -4,14 +4,11 @@
  * O texto da busca aceita alternativas separadas por "|", da mais específica à mais ampla,
  * por exemplo "Mercado Ver-o-Peso Belém | feira de peixe | fish market".
  *
- * Escolhas da pessoa, em `<pasta>/config.json` (fora do Git):
- *   { "pexelsChave": "...", "aceitarCompartilhaIgual": false }
- * A chave do Pexels também pode vir da variável PEXELS_API_KEY. Ela nunca aparece em respostas.
+ * As escolhas da pessoa (chave do Pexels, fontes ligadas, compartilha-igual) vêm das Configurações.
  */
 import { rename, rm, open, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { ErroDoPedido } from '../erros.ts';
-import { lerJson } from '../guarda/arquivos.ts';
 import type { Midia } from '../modelo/esquema.ts';
 import { rodar } from '../processo.ts';
 import { MAIOR_VIDEO, MENOR_FOTO, MENOR_VIDEO, OPENVERSE, PERGUNTAR, PEXELS, WIKIMEDIA } from './imagens-fontes.ts';
@@ -111,38 +108,31 @@ export function creditosDoVideo(midias: Pick<Midia, 'nome' | 'licenca'>[]): stri
   return ['Imagens:', ...new Set(linhas), ...(pexels ? ['Fotos e vídeos fornecidos pelo Pexels (https://www.pexels.com)'] : [])].join('\n');
 }
 
-interface Escolhas {
+/** O que a pessoa escolheu nas Configurações. */
+export interface EscolhasDaBusca {
   chavePexels: string | null;
   compartilhaIgual: boolean;
-  avisos: string[];
+  desligadas: readonly string[];
 }
+const SEM_ESCOLHAS: EscolhasDaBusca = { chavePexels: null, compartilhaIgual: false, desligadas: [] };
 
 export interface OpcoesDasImagens {
   buscador?: Buscador;
   agora?: () => number;
-  ambiente?: NodeJS.ProcessEnv;
+  escolhas?: () => Promise<EscolhasDaBusca>;
+  /** Conta como cada fonte respondeu; null é que respondeu bem. */
+  anotar?: (fonte: string, falha: FalhaDaFonte | null) => Promise<void>;
   oficina?: Oficina;
   pausa?: number;
 }
 
+const FONTES = [WIKIMEDIA, PEXELS, OPENVERSE];
+
 export function imagensReais(pasta: string, opcoes: OpcoesDasImagens = {}) {
-  const { ambiente = process.env, agora = Date.now } = opcoes;
+  const { escolhas = async () => SEM_ESCOLHAS, anotar = async () => {}, agora = Date.now } = opcoes;
   const rede = criarRede({ pasta, buscador: opcoes.buscador, agora, pausa: opcoes.pausa });
   const ferramentas = opcoes.oficina ?? oficina;
   const achadas = new Map<string, Candidata>();
-
-  async function escolhas(): Promise<Escolhas> {
-    const avisos: string[] = [];
-    const lido = await lerJson(join(pasta, 'config.json')).catch(() => {
-      avisos.push('O arquivo config.json das imagens está ilegível e foi ignorado.');
-      return null;
-    });
-    const config = (lido ?? {}) as { pexelsChave?: unknown; aceitarCompartilhaIgual?: unknown };
-    const bruta = ambiente['PEXELS_API_KEY'] || (typeof config.pexelsChave === 'string' ? config.pexelsChave : '');
-    const chavePexels = /^[A-Za-z0-9]{20,100}$/.test(bruta.trim()) ? bruta.trim() : null;
-    if (!chavePexels) avisos.push(bruta ? 'A chave do Pexels parece errada: o Pexels está desligado.' : 'Pexels desligado: não há chave.');
-    return { chavePexels, compartilhaIgual: config.aceitarCompartilhaIgual === true, avisos };
-  }
 
   function apresentar(c: Candidata, consulta: string): ImagemReal {
     const hoje = new Date(agora()).toISOString().slice(0, 10);
@@ -174,7 +164,12 @@ export function imagensReais(pasta: string, opcoes: OpcoesDasImagens = {}) {
 
   async function buscar(pedido: { texto: string; quantos: number; tipo?: TipoDeMidia }, sinal: AbortSignal): Promise<ImagemReal[]> {
     const tipo = pedido.tipo ?? 'foto';
-    const { chavePexels, compartilhaIgual, avisos } = await escolhas();
+    const { chavePexels, compartilhaIgual, desligadas } = await escolhas();
+    if (FONTES.every((f) => desligadas.includes(f.id))) {
+      throw new ErroDoPedido('falhou', 'Todas as fontes de imagem estão desligadas.', 'Ligue pelo menos uma nas Configurações (ligar_conexao).');
+    }
+    const avisos = chavePexels || desligadas.includes('pexels') ? [] : ['Pexels desligado: não há chave.'];
+    const responderam = new Set<string>();
     const consultas = montarConsultas(pedido.texto);
     const achou: ImagemReal[] = [];
     const vistas = new Set<string>();
@@ -191,13 +186,17 @@ export function imagensReais(pasta: string, opcoes: OpcoesDasImagens = {}) {
     const limite = AbortSignal.any([sinal, AbortSignal.timeout(25_000)]);
 
     async function perguntar(fonte: typeof WIKIMEDIA, consulta: string): Promise<Candidata[]> {
-      if (falhas.has(fonte.id) || limite.aborted) return [];
+      if (falhas.has(fonte.id) || desligadas.includes(fonte.id) || limite.aborted) return [];
       const naFonte: PedidoNaFonte = { consulta, tipo, compartilhaIgual, portugues: EM_PORTUGUES.test(consulta), chavePexels, sinal: limite };
       try {
-        return await PERGUNTAR[fonte.id](rede, naFonte);
+        const vieram = await PERGUNTAR[fonte.id](rede, naFonte);
+        if (fonte.id !== 'pexels' || chavePexels) responderam.add(fonte.id);
+        return vieram;
       } catch (erro) {
         sinal.throwIfAborted();
-        falhas.set(fonte.id, erro instanceof FalhaDaFonte ? erro.message : `${fonte.nome} não respondeu (sem internet ou demorou demais).`);
+        const falha = erro instanceof FalhaDaFonte ? erro : new FalhaDaFonte(`${fonte.nome} não respondeu (sem internet ou demorou demais).`);
+        falhas.set(fonte.id, falha.message);
+        await anotar(fonte.id, falha).catch(() => {});
         return [];
       }
     }
@@ -226,6 +225,7 @@ export function imagensReais(pasta: string, opcoes: OpcoesDasImagens = {}) {
       const consulta = consultas[0] as string;
       juntar([await perguntar(OPENVERSE, consulta)], consulta);
     }
+    for (const id of responderam) if (!falhas.has(id)) await anotar(id, null).catch(() => {});
     for (const { c, consulta } of reserva.slice(0, pedido.quantos - achou.length)) incluir(c, consulta);
     for (const velha of [...achadas.keys()].slice(0, Math.max(0, achadas.size - 1000))) achadas.delete(velha);
 
@@ -272,7 +272,15 @@ export function imagensReais(pasta: string, opcoes: OpcoesDasImagens = {}) {
   }
 
   const busca: BuscaDeImagens = { nome: 'imagens reais (Wikimedia Commons, Pexels e Openverse)', deMentira: false, buscar, baixar };
-  return { ...busca, buscar, baixar };
+  /** Uma busca pequena, sem usar as respostas guardadas: elas esconderiam uma chave que parou de valer. */
+  async function testar(id: string, sinal: AbortSignal): Promise<void> {
+    const fonte = FONTES.find((f) => f.id === id);
+    if (!fonte) throw new Error('fonte desconhecida');
+    const { chavePexels, compartilhaIgual } = await escolhas();
+    const semGuardar: typeof rede = { ...rede, json: (f, url, hosts, o) => rede.json(f, url, hosts, { ...o, deNovo: true }) };
+    await PERGUNTAR[fonte.id](semGuardar, { consulta: 'sea', tipo: 'foto', compartilhaIgual, portugues: false, chavePexels, sinal });
+  }
+  return { ...busca, buscar, baixar, testar };
 }
 
 async function tipoReal(caminho: string): Promise<'jpg' | 'png' | 'webp' | 'mp4' | 'webm' | null> {

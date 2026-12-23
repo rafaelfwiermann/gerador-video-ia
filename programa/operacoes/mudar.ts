@@ -1,6 +1,6 @@
 import * as z from 'zod';
 import { ErroDoPedido } from '../erros.ts';
-import { novoId } from '../guarda/guarda.ts';
+import { novoId } from '../guarda/ids.ts';
 import {
   Ancora,
   Animacao,
@@ -22,7 +22,7 @@ import {
 } from '../modelo/esquema.ts';
 import { posicoes, separar } from '../modelo/palavras.ts';
 import { presosDaCena } from '../modelo/percorrer.ts';
-import { acharCena, ParaMudar, respostaDoVideo } from './comum.ts';
+import { acharCena, ParaMudar, respostaDoVideo, vozDeInicio } from './comum.ts';
 import { operacao } from './tipos.ts';
 
 const mudanca = { quem: 'todos', so_leitura: false } as const;
@@ -65,6 +65,7 @@ function acharPeca(cena: Cena, id: string): { id: string } {
   throw new ErroDoPedido('nao_encontrado', `Não existe a peça "${id}" na cena ${cena.id}.`, `Peças desta cena: ${existentes.join(', ') || 'nenhuma'}.`);
 }
 
+const DO_CENARIO = ['cenario', 'lugar', 'hora', 'clima'] as const;
 const PROTEGIDOS = new Set(['id', 'tipo', 'gravacao', 'bloco']);
 
 /**
@@ -176,21 +177,21 @@ export const operacoesDeMudanca = [
     entrada: z.strictObject({
       titulo: z.string().trim().min(1).max(200),
       tema: z.string().max(2000).default(''),
-      tipo: TipoDeVideo,
-      formato: Formato.default('deitado'),
-      visual: Visual.prefault({}),
+      tipo: TipoDeVideo.optional().describe('se faltar, como nas Configurações; vale também para formato e visual'),
+      formato: Formato.optional(),
+      visual: Visual.optional(),
       personagens: z.array(Personagem).max(40).optional().describe('se faltar, nasce só um narrador'),
     }),
     async fazer(ctx, dados) {
-      const [voz] = await ctx.encaixes.voz.vozes();
-      const narrador: Personagem = {
+      const { padroes, preferencias } = await ctx.ajustes.ler();
+      const voz = vozDeInicio(await ctx.encaixes.voz.vozes(), preferencias.vozPadrao);
+      const narrador = Personagem.parse({
         id: 'narrador',
         nome: 'Narrador',
         papel: 'narrador',
-        voz: { id: voz?.id ?? 'padrao', velocidade: 1 },
-        aparencia: '',
-      };
-      const video = await ctx.guarda.criar({ ...dados, personagens: dados.personagens ?? [narrador] }, ctx.autor);
+        voz: { id: voz },
+      });
+      const video = await ctx.guarda.criar({ tipo: padroes.tipo, formato: padroes.formato, visual: { estilo: padroes.estilo }, ...dados, personagens: dados.personagens ?? [narrador] }, ctx.autor);
       return respostaDoVideo(ctx, video, { personagens: video.personagens });
     },
   }),
@@ -198,7 +199,7 @@ export const operacoesDeMudanca = [
     ...mudanca,
     nome: 'ajustar_video',
     titulo: 'Ajustar o vídeo',
-    descricao: 'Muda título, tema, formato, visual, legenda, música, volumes ou personagens. Envie só o que muda. Personagem com id existente é trocado; id novo é criado.',
+    descricao: 'Muda título, tema, formato, visual, legenda, música, volumes ou personagens. Envie só o que muda. Personagem com id existente é trocado por inteiro (para mudar só um campo, use mudar_personagem); id novo é criado.',
     entrada: z.strictObject({
       ...ParaMudar,
       titulo: z.string().trim().min(1).max(200).optional(),
@@ -322,6 +323,7 @@ export const operacoesDeMudanca = [
           respiroAntes: z.number().min(0).max(60),
           respiroDepois: z.number().min(0).max(60),
           duracaoMinima: z.number().min(0).max(600),
+          busca: CenaDeImagens.shape.busca.unwrap(),
         })
         .partial()
         .default({}),
@@ -330,7 +332,10 @@ export const operacoesDeMudanca = [
       sons: z.array(Som).max(60).optional(),
       acoes: AnimacaoNova.shape.acoes.unwrap().optional(),
       camera: AnimacaoNova.shape.camera.unwrap().optional(),
-      cenario: z.string().max(3000).optional(),
+      cenario: AnimacaoNova.shape.cenario.unwrap().optional(),
+      lugar: AnimacaoNova.shape.lugar.unwrap().optional(),
+      hora: AnimacaoNova.shape.hora.unwrap().optional(),
+      clima: AnimacaoNova.shape.clima.unwrap().optional(),
       codigo: z.string().max(200_000).nullable().optional().describe('cena escrita para o motor 3D'),
       tirar: z.array(z.string()).max(100).default([]),
     }),
@@ -339,7 +344,7 @@ export const operacoesDeMudanca = [
         ...Object.keys(e.campos),
         ...e.ajustes.map((a) => `${a.id} (${Object.keys(a).filter((k) => k !== 'id').join(', ')})`),
         ...[...(e.elementos ?? []), ...(e.sons ?? []), ...(e.acoes ?? []), ...(e.camera ?? [])].map((x) => x.id),
-        ...(e.cenario === undefined ? [] : ['cenário']),
+        ...DO_CENARIO.filter((k) => e[k] !== undefined),
         ...(e.codigo === undefined ? [] : ['código']),
         ...e.tirar.map((x) => `tirou ${x}`),
       ];
@@ -360,9 +365,9 @@ export const operacoesDeMudanca = [
         if (cena.tipo === 'historia_animada') {
           juntar(cena.animacao.acoes, e.acoes);
           juntar(cena.animacao.camera, e.camera);
-          if (e.cenario !== undefined) cena.animacao.cenario = e.cenario;
+          for (const k of DO_CENARIO) if (e[k] !== undefined) Object.assign(cena.animacao, { [k]: e[k] });
           if (e.codigo !== undefined) cena.animacao.codigo = e.codigo;
-        } else if (e.acoes ?? e.camera ?? e.cenario ?? e.codigo) {
+        } else if (e.acoes ?? e.camera ?? e.codigo ?? DO_CENARIO.find((k) => e[k] !== undefined)) {
           throw new ErroDoPedido('invalido', 'Ações, câmera e cenário só existem em cena de história animada.', 'Use elementos, ou crie uma cena historia_animada.');
         }
         for (const id of e.tirar) {

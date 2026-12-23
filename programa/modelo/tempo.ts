@@ -67,14 +67,14 @@ function montarCena(video: Video, cena: Cena, inicio: number): CenaNoTempo {
   const duracao = paraQuadroCheio(Math.max(precisa, cena.duracaoMinima));
   const fim = mil(inicio + duracao);
 
-  const pecas = presosDaCena(cena).map(({ id, nome, campo, ancora }): PecaNoTempo => {
+  const pecas = presosDaCena(cena).map(({ id, nome, campo, ancora, atraso }): PecaNoTempo => {
     if (ancora.em === 'cena') {
-      return { id, nome, campo, instante: ancora.ponto === 'inicio' ? mil(inicio) : fim, preso: ancora, perdida: false };
+      return { id, nome, campo, instante: ancora.ponto === 'inicio' ? mil(inicio + atraso) : fim, preso: ancora, perdida: false };
     }
     const fala = falas.find((f) => f.id === ancora.fala);
     if (!fala) return { id, nome, campo, instante: mil(inicio), preso: ancora, perdida: true };
     const { indice, achou } = localizar(fala.texto, ancora);
-    return { id, nome, campo, instante: fala.palavras[indice]?.[ancora.ponto] ?? fala.inicio, preso: ancora, perdida: !achou };
+    return { id, nome, campo, instante: mil((fala.palavras[indice]?.[ancora.ponto] ?? fala.inicio) + atraso), preso: ancora, perdida: !achou };
   });
   return { id: cena.id, titulo: cena.titulo, tipo: cena.tipo, inicio: mil(inicio), fim, duracao: mil(duracao), falas, pecas };
 }

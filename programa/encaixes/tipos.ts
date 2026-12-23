@@ -2,8 +2,9 @@
  * Encaixes: o lugar onde as peças pesadas se ligam ao programa.
  * Para ligar uma peça real, escreva um objeto com um destes formatos e troque em encaixes/index.ts.
  * Regras para todas: gravar só em `ctx.pasta`, parar quando `ctx.sinal` avisar e não falar com a internet
- * (a busca de imagens é a única exceção).
+ * (só a busca de imagens e o escritor podem).
  */
+import type { Roteiro, TipoDeRoteiro } from '../modelo/roteiro.ts';
 import type { CenaAnimada, Formato, Licenca, Palavra, Personagem } from '../modelo/esquema.ts';
 
 export interface ContextoDoTrabalho {
@@ -46,6 +47,27 @@ export interface MedidorDePalavras extends Peca {
   ): Promise<Palavra[]>;
 }
 
+export interface PedidoDeRoteiro {
+  tema: string;
+  titulo: string | null;
+  tipo: TipoDeRoteiro;
+  formato: Formato;
+  /** segundos */
+  duracao: number;
+  /** quantas palavras as falas somadas devem ter para dar essa duração */
+  palavras: number;
+  personagens: Pick<Personagem, 'nome' | 'papel' | 'aparencia' | 'roupa' | 'jeito'>[];
+  /** O roteiro de hoje e o que mudar nele, quando é para reescrever. */
+  anterior: string | null;
+  mudar: string | null;
+}
+export interface Escritor extends Peca {
+  /** Devolve o roteiro já conferido pelo formato em modelo/roteiro.ts. */
+  escrever(pedido: PedidoDeRoteiro, ctx: ContextoDoTrabalho): Promise<Roteiro>;
+  /** Diz se dá para usar agora, sem gastar nada. Lança FalhaDaConexao com o motivo. */
+  testar?(sinal: AbortSignal): Promise<void>;
+}
+
 export interface ImagemAchada {
   /** Identificação na fonte; volta igual em `baixar`. */
   ref: string;
@@ -59,6 +81,8 @@ export interface ImagemAchada {
 export interface BuscaDeImagens extends Peca {
   buscar(pedido: { texto: string; quantos: number }, sinal: AbortSignal): Promise<ImagemAchada[]>;
   baixar(imagem: ImagemAchada, ctx: ContextoDoTrabalho): Promise<{ arquivo: string }>;
+  /** Fala de verdade com uma fonte. Lança FalhaDaConexao com o motivo. */
+  testar?(fonte: string, sinal: AbortSignal): Promise<void>;
 }
 
 /** Tudo que o motor 3D precisa. Os instantes são segundos desde o começo da cena, já calculados a partir da voz. */
@@ -69,10 +93,14 @@ export interface PedidoDeAnimacao {
   quadrosPorSegundo: number;
   quadros: number;
   duracao: number;
+  lugar: string;
+  hora: CenaAnimada['animacao']['hora'];
+  clima: CenaAnimada['animacao']['clima'];
+  /** O resto da descrição do lugar, em texto livre. */
   cenario: string;
   /** Código da cena para o motor, se houver. É código: rode isolado, sem rede e só com ctx.pasta. */
   codigo: string | null;
-  personagens: Pick<Personagem, 'id' | 'nome' | 'aparencia'>[];
+  personagens: Pick<Personagem, 'id' | 'aparencia' | 'roupa' | 'cor' | 'jeito'>[];
   falas: { id: string; personagem: string; texto: string; inicio: number; fim: number; palavras: Palavra[] }[];
   acoes: (Omit<CenaAnimada['animacao']['acoes'][number], 'entra' | 'sai'> & { entra: number; sai: number | null })[];
   camera: (Omit<CenaAnimada['animacao']['camera'][number], 'entra'> & { entra: number })[];
@@ -108,6 +136,7 @@ export interface Exportador extends Peca {
 }
 
 export interface Encaixes {
+  escritor: Escritor;
   voz: MotorDeVoz;
   palavras: MedidorDePalavras;
   imagens: BuscaDeImagens;
