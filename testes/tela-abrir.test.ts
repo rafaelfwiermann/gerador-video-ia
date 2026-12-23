@@ -1,0 +1,108 @@
+import assert from 'node:assert/strict';
+import { writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import { abrirTela, ate, clicar } from './tela-apoio.ts';
+
+const PREVIA = "document.querySelector('.caixa-palco hyperframes-player:not(.atras)')";
+const TEMPO = "document.querySelector('.tempo b').textContent";
+const SEGUNDO = "Number(document.querySelector('.corre').value)";
+
+test('do zero: abre um exemplo, toca, pausa e volta para a lista', async (t) => {
+  const { pagina, erros, gerar, guarda } = await abrirTela(t);
+  await ate(pagina, "document.querySelector('.vazio h2')?.textContent === 'Você ainda não tem vídeos'", 'lista vazia');
+  await clicar(pagina, 'De onde vem a chuva', '.vazio');
+  await ate(pagina, PREVIA, 'a prévia abrir');
+  const video = (await guarda.listar())[0]?.id ?? assert.fail();
+  await gerar(video, 'vozes');
+  await ate(pagina, "document.querySelectorAll('.tc').length === 3", 'três cenas na tira');
+  await ate(pagina, "document.querySelectorAll('.tc iframe').length >= 3", 'miniaturas');
+
+  await pagina.keyboard.press('Home');
+  await pagina.keyboard.press('Space');
+  await ate(pagina, `${SEGUNDO} > 60`, 'o vídeo andar');
+  assert.equal(await pagina.evaluate("document.querySelector('.bt-play').getAttribute('aria-label')"), 'Pausar');
+  await clicar(pagina, 'Pausar');
+  const parado = await pagina.evaluate(SEGUNDO);
+  await new Promise((ok) => setTimeout(ok, 300));
+  assert.equal(await pagina.evaluate(SEGUNDO), parado, 'pausado não anda');
+
+  await clicar(pagina, 'Próxima cena');
+  await ate(pagina, "document.querySelector('.tc.vista')?.dataset.id === 'caminho'", 'a tira acompanhar');
+  await clicar(pagina, 'Meus vídeos');
+  await ate(pagina, "document.querySelector('.fita h2')?.textContent === 'De onde vem a chuva'", 'voltar para a lista');
+  assert.deepEqual(erros, []);
+});
+
+test('o que a IA muda aparece na hora, sem parar o vídeo nem perder o ponto', async (t) => {
+  const { pagina, erros, ia, gerar, guarda } = await abrirTela(t);
+  const { video } = (await ia('criar_exemplo', { qual: 'de_onde_vem_a_chuva' })).dados as { video: string };
+  await gerar(video, 'vozes');
+  await pagina.evaluate(`location.hash = '#/video/${video}'`);
+  await ate(pagina, PREVIA, 'a prévia abrir');
+  await clicar(pagina, 'Tocar');
+  await ate(pagina, `${TEMPO} === '0:04'`, 'chegar nos 4 segundos');
+  await pagina.evaluate(`window.velha = ${PREVIA}`);
+  const { versao } = await guarda.ler(video);
+  await ia('alterar_cena', { video, versaoLida: versao, cena: 'janela', ajustes: [{ id: 'fecho', texto: 'Texto da IA' }] });
+  await ate(pagina, `${PREVIA} && ${PREVIA} !== window.velha`, 'a prévia nova entrar');
+  assert.match(await pagina.evaluate("document.querySelector('#recados').textContent") as string, /A IA mudou a cena 3\./);
+  const depois = (await pagina.evaluate(SEGUNDO)) as number;
+  assert.ok(depois > 200, `voltou para o começo: ${depois}`);
+  await ate(pagina, `${SEGUNDO} > ${depois + 20}`, 'continuar tocando');
+  assert.equal(await pagina.evaluate("document.querySelectorAll('hyperframes-player').length"), 1, 'a prévia velha precisa sair');
+  assert.deepEqual(erros, []);
+});
+
+test('lista: procura, muda o nome, manda para a lixeira e mostra o vídeo que não abriu', async (t) => {
+  const { pagina, erros, ia, guarda } = await abrirTela(t);
+  await ia('criar_video', { titulo: 'Rios que voam', tipo: 'imagens_reais' });
+  const { video } = (await ia('criar_video', { titulo: 'O café <b>não</b> dá energia', tipo: 'imagens_reais' })).dados as { video: string };
+  const { video: ruim } = (await ia('criar_video', { titulo: 'Estragado', tipo: 'imagens_reais' })).dados as { video: string };
+  await writeFile(join(guarda.pasta(ruim), 'video.json'), '{');
+  await writeFile(join(guarda.pasta(ruim), 'video.copia.json'), '{');
+  await pagina.reload();
+  await ate(pagina, "document.querySelectorAll('.fita').length === 2 && document.querySelector('.com-problema')", 'dois vídeos e um aviso');
+  const nomes = () => pagina.evaluate("[...document.querySelectorAll('.fita h2')].map((h) => h.textContent)");
+
+  await pagina.type('#m-q', 'cafe');
+  assert.deepEqual(await nomes(), ['O café <b>não</b> dá energia'], 'acha sem acento e mostra o texto como foi escrito');
+
+  await clicar(pagina, 'Mais ações para O café <b>não</b> dá energia');
+  await clicar(pagina, 'Mudar o nome');
+  await pagina.keyboard.type('Café e sono');
+  await pagina.keyboard.press('Enter');
+  await ate(pagina, "document.querySelector('#recados').textContent.includes('Nome mudado')", 'salvar o nome');
+  assert.equal((await guarda.ler(video)).titulo, 'Café e sono');
+
+  await clicar(pagina, 'Mais ações para Café e sono');
+  await clicar(pagina, 'Apagar');
+  await clicar(pagina, 'Apagar', 'dialog');
+  await ate(pagina, "document.querySelectorAll('.fita').length === 0", 'sair da lista');
+  assert.deepEqual((await guarda.listar()).map((v) => v.titulo), ['Rios que voam']);
+  assert.deepEqual(erros, []);
+});
+
+test('60 cenas: abre rápido, a tira responde e a prévia toca', async (t) => {
+  const { pagina, erros, ia, guarda } = await abrirTela(t);
+  const { video } = (await ia('criar_exemplo', { qual: 'de_onde_vem_a_chuva' })).dados as { video: string };
+  for (let i = 0; i < 57; i++) {
+    const v = await guarda.ler(video);
+    await ia('duplicar_cena', { video, versaoLida: v.versao, cena: v.cenas[i % 3]?.id });
+  }
+  const inicio = Date.now();
+  await pagina.evaluate(`location.hash = '#/video/${video}'`);
+  await ate(pagina, `${PREVIA} && document.querySelectorAll('.tc').length === 60`, 'abrir com 60 cenas');
+  t.diagnostic(`abriu em ${Date.now() - inicio} ms`);
+  const desenhadas = (await pagina.evaluate("document.querySelectorAll('.tc iframe').length")) as number;
+  assert.ok(desenhadas < 30, `só as cenas perto da vista são desenhadas; foram ${desenhadas}`);
+  const quadros = await pagina.evaluate(`(async () => {
+    document.querySelector('.bt-play').click();
+    let n = 0; const fim = performance.now() + 3000;
+    await new Promise((ok) => { const f = () => { n++; performance.now() < fim ? requestAnimationFrame(f) : ok(); }; f(); });
+    return n / 3;
+  })()`) as number;
+  t.diagnostic(`${quadros.toFixed(1)} quadros por segundo na tela inteira, sem placa de vídeo`);
+  assert.ok(quadros > 5, String(quadros));
+  assert.deepEqual(erros, []);
+});
