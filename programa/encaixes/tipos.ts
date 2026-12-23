@@ -79,9 +79,28 @@ export interface ImagemAchada {
   licenca: Licenca;
 }
 
+export interface Miniatura {
+  tipo: 'image/jpeg' | 'image/png' | 'image/webp';
+  base64: string;
+}
+export interface CenaParaEscolher {
+  fala: string;
+  busca: string;
+  candidatas: { titulo: string; fonte: string; miniatura: Miniatura | null }[];
+}
+/** Quem olha as candidatas e diz quais servem. */
+export interface Olheiro {
+  /** Para cada cena, os índices que servem, do melhor ao pior (vazio: nenhum). null: não respondeu sobre ela. */
+  escolher(cenas: CenaParaEscolher[], ctx: ContextoDoTrabalho): Promise<(number[] | null)[]>;
+}
+
 export interface BuscaDeImagens extends Peca {
   buscar(pedido: { texto: string; quantos: number }, sinal: AbortSignal): Promise<ImagemAchada[]>;
   baixar(imagem: ImagemAchada, ctx: ContextoDoTrabalho): Promise<{ arquivo: string }>;
+  /** A miniatura de um achado, para a IA olhar. null quando não dá para pegar. */
+  miniatura?(imagem: ImagemAchada, ctx: ContextoDoTrabalho): Promise<Miniatura | null>;
+  /** Quanto falta, em ms, para uma fonte que pediu pausa curta voltar. 0: nenhuma. */
+  pausa?(): Promise<number>;
   /** Fala de verdade com uma fonte. Lança FalhaDaConexao com o motivo. */
   testar?(fonte: string, sinal: AbortSignal): Promise<void>;
 }
@@ -150,6 +169,8 @@ export interface Encaixes {
   voz: MotorDeVoz;
   palavras: MedidorDePalavras;
   imagens: BuscaDeImagens;
+  /** Sem ele, ou sem resposta dele, entra a primeira foto da lista. */
+  olheiro?: Olheiro;
   motor3d: Motor3D;
   quadros: Fotografo;
   exportador: Exportador | null;

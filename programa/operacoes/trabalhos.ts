@@ -1,12 +1,13 @@
 /** Os trabalhos demorados: gravar vozes, achar fotos e animar cenas. Cada um pode ser pedido só ou em sequência. */
 import { readFile } from 'node:fs/promises';
-import type { ContextoDoTrabalho, ImagemAchada, PedidoDeAnimacao } from '../encaixes/tipos.ts';
+import { setTimeout as esperar } from 'node:timers/promises';
+import type { CenaParaEscolher, ContextoDoTrabalho, ImagemAchada, PedidoDeAnimacao } from '../encaixes/tipos.ts';
 import { ErroDoPedido } from '../erros.ts';
 import type { Fila, Trabalho } from '../fila.ts';
 import { novoId } from '../guarda/ids.ts';
 import { copiarParaMidia } from '../guarda/midias.ts';
 import { acharPronta, guardarPronta } from '../guarda/prontas.ts';
-import type { Bloco, CenaAnimada, Gravacao, Midia, Video } from '../modelo/esquema.ts';
+import type { Bloco, Cena, CenaAnimada, Gravacao, Midia, Video } from '../modelo/esquema.ts';
 import { gravacaoVale, impressao, pedidoDeVoz } from '../modelo/impressao.ts';
 import { separar } from '../modelo/palavras.ts';
 import { falas, semFoto } from '../modelo/percorrer.ts';
@@ -234,11 +235,50 @@ export async function animarCenas(ctx: Contexto, video: string, trabalho: Contex
 
 const MOVIMENTOS = ['aproxima', 'direita', 'afasta', 'esquerda'] as const;
 
-/** Procura e baixa a primeira imagem que serve e que o vídeo ainda não usa. */
-async function acharFoto(ctx: Contexto, video: string, busca: string, usadas: Set<string>, trabalho: ContextoDoTrabalho): Promise<Omit<Midia, 'id'> | null> {
-  const achadas = await ctx.encaixes.imagens.buscar({ texto: busca, quantos: 6 }, trabalho.sinal);
-  const servem = achadas.filter((i: ImagemAchada) => i.licenca.uso !== 'desconhecido' && !usadas.has(i.ref));
-  for (const imagem of servem.slice(0, 3)) {
+/** Quantas cenas vão em cada pergunta à IA: junta para gastar pouco do plano. */
+const CENAS_POR_PERGUNTA = 6;
+
+interface Procurada {
+  cena: Cena;
+  busca: string;
+  candidatas: ImagemAchada[];
+  /** Os índices que a IA aceitou, do melhor ao pior. null: sem resposta, vale a ordem da busca. */
+  servem: number[] | null;
+}
+
+/** A IA olha as candidatas, várias cenas de uma vez. Se ela falhar, fica tudo sem resposta. */
+async function julgar(ctx: Contexto, procuradas: Procurada[], trabalho: ContextoDoTrabalho): Promise<void> {
+  const { olheiro, imagens } = ctx.encaixes;
+  const comCandidatas = procuradas.filter((p) => p.candidatas.length);
+  if (!olheiro) return;
+  for (let i = 0; i < comCandidatas.length; i += CENAS_POR_PERGUNTA) {
+    const lote = comCandidatas.slice(i, i + CENAS_POR_PERGUNTA);
+    trabalho.progresso(0.5 + (0.3 * i) / comCandidatas.length, 'A IA está olhando as fotos');
+    const perguntas: CenaParaEscolher[] = [];
+    for (const { cena, busca, candidatas } of lote) {
+      const olhadas: CenaParaEscolher['candidatas'] = [];
+      for (const c of candidatas) {
+        trabalho.sinal.throwIfAborted();
+        olhadas.push({ titulo: c.titulo, fonte: c.licenca.fonte, miniatura: (await imagens.miniatura?.(c, trabalho)) ?? null });
+      }
+      perguntas.push({ fala: cena.falas.map((f) => f.texto).join(' '), busca, candidatas: olhadas });
+    }
+    try {
+      const respostas = await olheiro.escolher(perguntas, trabalho);
+      lote.forEach((p, n) => (p.servem = respostas[n] ?? null));
+    } catch (erro) {
+      trabalho.sinal.throwIfAborted();
+      console.error('[fotos] a IA não respondeu', erro);
+      // Uma pergunta que falha costuma ser conta ou limite: as outras falhariam igual.
+      return;
+    }
+  }
+}
+
+/** Baixa a primeira da ordem que o vídeo ainda não usa. */
+async function baixarFoto(ctx: Contexto, video: string, { busca, candidatas, servem }: Procurada, usadas: Set<string>, trabalho: ContextoDoTrabalho): Promise<Omit<Midia, 'id'> | null> {
+  const ordem = servem ? servem.flatMap((i) => candidatas[i] ?? []) : candidatas;
+  for (const imagem of ordem.filter((i) => !usadas.has(i.ref)).slice(0, 3)) {
     try {
       const { arquivo } = await ctx.encaixes.imagens.baixar(imagem, trabalho);
       const copia = await copiarParaMidia(ctx.guarda.pasta(video), arquivo);
@@ -253,25 +293,51 @@ async function acharFoto(ctx: Contexto, video: string, busca: string, usadas: Se
   return null;
 }
 
-/** Põe uma foto em cada cena que pediu uma. Entra tudo em uma mudança só, para um desfazer tirar todas. */
-export async function porFotos(ctx: Contexto, id: string, trabalho: ContextoDoTrabalho) {
-  const faltam = semFoto(await ctx.guarda.ler(id));
+/**
+ * Põe uma foto em cada cena que pediu uma. Entra tudo em uma mudança só, para um desfazer tirar todas.
+ * `recusadas` lembra o que a IA já não quis, para não perguntar de novo. `so` limita às cenas dadas.
+ */
+export async function porFotos(ctx: Contexto, id: string, trabalho: ContextoDoTrabalho, recusadas = new Set<string>(), so?: readonly string[]) {
+  const faltam = semFoto(await ctx.guarda.ler(id)).filter((c) => !so || so.includes(c.id));
   const achadas = new Map<string, Omit<Midia, 'id'>>();
   const usadas = new Set<string>();
+  const naPausa = new Set<string>();
   /** A primeira falha da busca, para a tela contar por que faltaram fotos. */
   let motivo: string | null = null;
-  for (const [n, cena] of faltam.entries()) {
-    trabalho.sinal.throwIfAborted();
-    trabalho.progresso(n / faltam.length, `Procurando a foto ${n + 1} de ${faltam.length}`);
-    // Uma busca que falha não derruba as outras; a cena fica apontada em verificar.
-    const foto = await acharFoto(ctx, id, cena.tipo === 'imagens_reais' ? cena.busca : '', usadas, trabalho).catch((erro: unknown) => {
+  let aIaRecusou = false;
+
+  // Na segunda volta, quem ficou sem foto procura pelas alternativas mais amplas da busca.
+  for (const volta of [0, 1]) {
+    const procuradas: Procurada[] = [];
+    for (const cena of faltam.filter((c) => !achadas.has(c.id))) {
+      const busca = cena.tipo === 'imagens_reais' ? cena.busca.split('|').slice(volta).join('|').trim() : '';
+      if (!busca) continue;
       trabalho.sinal.throwIfAborted();
-      console.error('[fotos]', erro);
-      motivo ??= erro instanceof ErroDoPedido ? erro.message : 'A busca de fotos falhou.';
-      return null;
-    });
-    if (foto) achadas.set(cena.id, foto);
+      trabalho.progresso((0.5 * procuradas.length) / faltam.length, `Procurando a foto ${faltam.indexOf(cena) + 1} de ${faltam.length}`);
+      // Uma busca que falha não derruba as outras; a cena fica apontada em verificar.
+      const lista = await ctx.encaixes.imagens.buscar({ texto: busca, quantos: 6 }, trabalho.sinal).catch((erro: unknown) => {
+        trabalho.sinal.throwIfAborted();
+        console.error('[fotos]', erro);
+        motivo ??= erro instanceof ErroDoPedido ? erro.message : 'A busca de fotos falhou.';
+        return [] as ImagemAchada[];
+      });
+      if ((await ctx.encaixes.imagens.pausa?.()) ?? 0) naPausa.add(cena.id);
+      const candidatas = lista.filter((i) => i.licenca.uso !== 'desconhecido' && !usadas.has(i.ref) && !recusadas.has(`${cena.id} ${i.ref}`));
+      procuradas.push({ cena, busca, candidatas, servem: null });
+    }
+    await julgar(ctx, procuradas, trabalho);
+    for (const p of procuradas) {
+      const foto = await baixarFoto(ctx, id, p, usadas, trabalho);
+      if (foto) achadas.set(p.cena.id, foto);
+      p.candidatas.forEach((c, i) => {
+        if (p.servem && !p.servem.includes(i)) recusadas.add(`${p.cena.id} ${c.ref}`);
+      });
+      if (!foto && p.servem && p.candidatas.length) aIaRecusou = true;
+    }
+    // Sem a IA, a segunda volta não muda nada: a busca já vai da específica à ampla.
+    if (!ctx.encaixes.olheiro) break;
   }
+
   let entraram = 0;
   if (achadas.size) {
     await ctx.guarda.alterarAgora(id, { autor: 'programa', descricao: `Achou ${achadas.size} foto(s)` }, (v) => {
@@ -287,7 +353,27 @@ export async function porFotos(ctx: Contexto, id: string, trabalho: ContextoDoTr
       }
     });
   }
-  return { fotos: entraram, semFoto: faltam.filter((c) => !achadas.has(c.id)).map((c) => c.id), porqueSemFoto: motivo };
+  const sobraram = faltam.filter((c) => !achadas.has(c.id)).map((c) => c.id);
+  if (sobraram.length && aIaRecusou) motivo ??= 'A IA olhou as fotos achadas e nenhuma combinava com a cena.';
+  return { fotos: entraram, semFoto: sobraram, porqueSemFoto: motivo, naPausa: sobraram.filter((c) => naPausa.has(c)), recusadas };
+}
+
+type Fotos = Awaited<ReturnType<typeof porFotos>>;
+
+/** Espera a pausa que a fonte pediu (até 2 minutos, no máximo três vezes) e procura só o que ela deixou faltando. */
+async function completarFotos(ctx: Contexto, id: string, fotos: Fotos, trabalho: ContextoDoTrabalho): Promise<void> {
+  for (let vez = 0; vez < 3 && fotos.naPausa.length; vez++) {
+    const ms = (await ctx.encaixes.imagens.pausa?.()) ?? 0;
+    if (ms) {
+      trabalho.progresso(0, `A fonte de fotos pediu uma pausa: esperando ${Math.ceil(ms / 1000)} s para completar`);
+      await esperar(ms + 500, undefined, { signal: trabalho.sinal });
+    }
+    const mais = await porFotos(ctx, id, trabalho, fotos.recusadas, fotos.naPausa);
+    fotos.fotos += mais.fotos;
+    fotos.semFoto = fotos.semFoto.filter((c) => !fotos.naPausa.includes(c) || mais.semFoto.includes(c));
+    fotos.porqueSemFoto = fotos.semFoto.length ? (mais.porqueSemFoto ?? fotos.porqueSemFoto) : null;
+    fotos.naPausa = mais.naPausa;
+  }
 }
 
 /* ---------- tudo, na ordem ---------- */
@@ -314,7 +400,10 @@ export function produzirTudo(ctx: Contexto, video: Video): Trabalho {
     const vozes = await etapa(gravarVozes(ctx, video.id, fatia(t, 0, 0.4)));
     const fotos = await etapa(porFotos(ctx, video.id, fatia(t, 0.4, 0.6)));
     const desenhos = await etapa(animarCenas(ctx, video.id, fatia(t, 0.6, 1)));
+    // As fotos que ficaram para depois de uma pausa da fonte entram no fim, sem ter segurado o resto.
+    if (fotos) await etapa(completarFotos(ctx, video.id, fotos, fatia(t, 0.99, 1)));
     if (falha) throw falha;
-    return { gravadas: vozes?.gravadas ?? 0, ...fotos, animadas: desenhos?.animadas ?? 0 };
+    const { naPausa: _, recusadas: __, ...dasFotos } = fotos ?? { fotos: 0, semFoto: [], porqueSemFoto: null, naPausa: [], recusadas: null };
+    return { gravadas: vozes?.gravadas ?? 0, ...dasFotos, animadas: desenhos?.animadas ?? 0 };
   }).trabalho;
 }

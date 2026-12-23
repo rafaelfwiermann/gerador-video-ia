@@ -49,15 +49,12 @@ export function ambienteDoEscritor(ambiente: NodeJS.ProcessEnv): NodeJS.ProcessE
   return Object.fromEntries(Object.entries(ambiente).filter(([nome]) => nome === 'CLAUDE_CONFIG_DIR' || !/^(ANTHROPIC|CLAUDE)|API_?KEY|TOKEN|SECRET/i.test(nome)));
 }
 
+/** Sem ferramentas, sem arquivos, sem MCP, sem os ajustes da pessoa e sem guardar a conversa. */
+export const travasDoClaude = ['--safe-mode', '--restricted', '--strict-mcp-config', '--no-session-persistence', '--no-chrome', '--tools=', '--disallowedTools=mcp__*'];
+
 export const argumentosDoEscritor = (tipo: PedidoDeRoteiro['tipo'], modelo: string): string[] => [
   '--print',
-  '--safe-mode',
-  '--restricted',
-  '--strict-mcp-config',
-  '--no-session-persistence',
-  '--no-chrome',
-  '--tools=',
-  '--disallowedTools=mcp__*',
+  ...travasDoClaude,
   `--model=${modelo}`,
   `--system-prompt=${REGRAS}\n- ${DE_CADA_TIPO[tipo]}`,
   '--output-format=json',
