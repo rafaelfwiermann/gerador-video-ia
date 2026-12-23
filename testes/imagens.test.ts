@@ -35,7 +35,6 @@ async function montar(t: Parameters<typeof pastaTemporaria>[0], responder: Respo
   const wikimedia = await gravada('wikimedia');
   const pasta = await pastaTemporaria(t);
   const opcoes: OpcoesDasImagens = {
-    ambiente: {},
     pausa: 0,
     oficina: semFerramentas,
     buscador: async (endereco, o) => {
@@ -108,8 +107,7 @@ test('busca no Wikimedia: licença, crédito, aviso do Pexels, identificação e
 });
 
 test('compartilha-igual só entra se a pessoa escolher, e com aviso', async (t) => {
-  const { busca, pasta } = await montar(t);
-  await writeFile(join(pasta, 'config.json'), JSON.stringify({ aceitarCompartilhaIgual: true }));
+  const { busca } = await montar(t, undefined, { escolhas: async () => ({ chavePexels: null, compartilhaIgual: true, desligadas: [] }) });
   const sa = (await busca.buscar({ texto: 'pão de queijo', quantos: 8 }, sinal())).find((a) => a.licenca.nome.startsWith('CC BY-SA'));
   assert.ok(sa?.avisos.some((a) => /Compartilha-igual/.test(a)));
 });
@@ -119,8 +117,8 @@ const fotoPexels = {
 };
 
 test('com chave, o Pexels entra; a chave só vai para a API e nunca aparece', async (t) => {
-  const { busca, pasta, pedidos, trabalho } = await montar(t, (u) => (u.hostname === 'api.pexels.com' ? json(fotoPexels) : undefined));
-  await writeFile(join(pasta, 'config.json'), JSON.stringify({ pexelsChave: CHAVE }));
+  const escolhas = async () => ({ chavePexels: CHAVE, compartilhaIgual: false, desligadas: [] });
+  const { busca, pedidos, trabalho } = await montar(t, (u) => (u.hostname === 'api.pexels.com' ? json(fotoPexels) : undefined), { escolhas });
   const achados = await busca.buscar({ texto: 'feira livre', quantos: 8 }, sinal());
   const pex = achados.find((a) => a.ref === 'pexels:f7');
   assert.ok(pex);

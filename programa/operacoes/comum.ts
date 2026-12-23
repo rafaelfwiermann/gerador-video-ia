@@ -15,6 +15,10 @@ export const ParaMudar = {
   versaoLida: z.number().int().min(1).describe('versão que você leu por último. Se alguém mudou o vídeo depois dela, o pedido é recusado; voz ou desenho que ficou pronto não conta'),
 };
 
+/** A voz das Configurações, se ela ainda existe; senão, a primeira. */
+export const vozDeInicio = (vozes: { id: string }[], padrao: string | null): string =>
+  vozes.find((v) => v.id === padrao)?.id ?? vozes[0]?.id ?? 'padrao';
+
 export function acharCena(video: Video, id: string): Cena {
   const cena = video.cenas.find((c) => c.id === id);
   if (cena) return cena;

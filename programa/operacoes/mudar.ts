@@ -22,7 +22,7 @@ import {
 } from '../modelo/esquema.ts';
 import { posicoes, separar } from '../modelo/palavras.ts';
 import { presosDaCena } from '../modelo/percorrer.ts';
-import { acharCena, ParaMudar, respostaDoVideo } from './comum.ts';
+import { acharCena, ParaMudar, respostaDoVideo, vozDeInicio } from './comum.ts';
 import { operacao } from './tipos.ts';
 
 const mudanca = { quem: 'todos', so_leitura: false } as const;
@@ -177,20 +177,21 @@ export const operacoesDeMudanca = [
     entrada: z.strictObject({
       titulo: z.string().trim().min(1).max(200),
       tema: z.string().max(2000).default(''),
-      tipo: TipoDeVideo,
-      formato: Formato.default('deitado'),
-      visual: Visual.prefault({}),
+      tipo: TipoDeVideo.optional().describe('se faltar, como nas Configurações; vale também para formato e visual'),
+      formato: Formato.optional(),
+      visual: Visual.optional(),
       personagens: z.array(Personagem).max(40).optional().describe('se faltar, nasce só um narrador'),
     }),
     async fazer(ctx, dados) {
-      const [voz] = await ctx.encaixes.voz.vozes();
+      const { padroes, preferencias } = await ctx.ajustes.ler();
+      const voz = vozDeInicio(await ctx.encaixes.voz.vozes(), preferencias.vozPadrao);
       const narrador = Personagem.parse({
         id: 'narrador',
         nome: 'Narrador',
         papel: 'narrador',
-        voz: { id: voz?.id ?? 'padrao' },
+        voz: { id: voz },
       });
-      const video = await ctx.guarda.criar({ ...dados, personagens: dados.personagens ?? [narrador] }, ctx.autor);
+      const video = await ctx.guarda.criar({ tipo: padroes.tipo, formato: padroes.formato, visual: { estilo: padroes.estilo }, ...dados, personagens: dados.personagens ?? [narrador] }, ctx.autor);
       return respostaDoVideo(ctx, video, { personagens: video.personagens });
     },
   }),

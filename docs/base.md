@@ -159,9 +159,52 @@ Em `ajustar_video`, um personagem enviado troca o antigo por inteiro. Para mudar
 - **`miniatura`** é um link da fonte, só para a lista de escolha. A prévia e o vídeo usam sempre o arquivo baixado.
 - **Créditos do vídeo:** `creditosDoVideo(mídias)`, em `programa/encaixes/imagens.ts`. A operação `exportar_creditos` entrega esse texto.
 - **Vídeos curtos:** a peça já busca e baixa (`tipo: "video"`), mas `buscar_imagens` ainda não pede vídeo e `usar_imagem` ainda recusa.
-- **Escolhas da pessoa:** em `videos/_imagens/config.json` (fora do Git): `{"pexelsChave": "...", "aceitarCompartilhaIgual": false}`. A chave também vale pela variável `PEXELS_API_KEY`.
+- **Escolhas da pessoa:** chave do Pexels, fontes ligadas e compartilha-igual ficam nas [Configurações](#configurações-50). O que estava em `videos/_imagens/config.json` ou na variável `PEXELS_API_KEY` é trazido uma vez, ao ligar o programa, e a chave sai do arquivo antigo.
 - **Limites:** o Openverse sem chave aceita cerca de 10 buscas por dia; o programa só o usa quando falta resultado. O Wikimedia pede um contato na identificação; o programa manda uma genérica, e a fonte pode passar a recusar. As buscas ficam guardadas por 24 h.
 - O programa não olha a imagem: confira antes de aprovar. A [prova com cinco assuntos](../programa/encaixes/imagens-prova.md) mostra o que esperar.
+
+## Configurações (#50)
+
+Nenhuma destas operações pede `video` ou `versaoLida`: valem para o programa todo e não entram no histórico dos vídeos.
+
+| Operação | Quem | Campos | Volta em `dados` |
+|---|---|---|---|
+| `ler_configuracoes` | todos | | `conexoes`, `preferencias`, `padroes`, `voz`, `podeGuardarChave` |
+| `salvar_chave` | só a pessoa | `conexao`, `chave` | `conexao` (já testada) |
+| `testar_conexao` | só a pessoa | `conexao` | `conexao` |
+| `apagar_chave` | só a pessoa | `conexao` | `conexao` |
+| `ligar_conexao` | todos | `conexao`, `ligada` | `conexao` |
+| `mudar_preferencias` | todos | só o que muda: `aceitarCompartilhaIgual`, `modeloDeEscrita` (`haiku`, `sonnet`, `opus`), `vozPadrao` (id de voz ou `null`) | `preferencias` |
+| `mudar_padroes` | todos | só o que muda: `tipo`, `formato`, `duracao`, `estilo`, `conferirRoteiro` | `padroes` |
+| `estado_do_programa` | todos | | `versao`, `espaco: { videos, lixeira, sobras }` em bytes, `navegadorDeDesenho` (`true` se instalado); para a tela, também `pasta` |
+| `limpar_sobras` | só a pessoa | | `liberado` em bytes |
+
+Cada conexão vem assim:
+
+```json
+{
+  "id": "pexels",
+  "nome": "Pexels",
+  "grupo": "imagens",
+  "paraQue": "Fotos e vídeos de banco, com licença livre.",
+  "ligada": true,
+  "usaChave": true,
+  "chave": { "final": "x7Qa", "quando": "2026-12-23T12:00:00.000Z" },
+  "ondePegar": "https://www.pexels.com/api/",
+  "situacao": "funcionando",
+  "mensagem": "Respondeu ao teste.",
+  "testadaEm": "2026-12-23T12:00:05.000Z"
+}
+```
+
+- `situacao`: `funcionando`, `sem_teste`, `sem_chave`, `no_limite`, `com_erro` ou `desligada`. Mostre `mensagem` junto.
+- `grupo`: `imagens` ou `escrita`. Mostre os grupos que vierem: um serviço novo (outra fonte, imagem ou vídeo com IA) aparece na lista sem mudar a tela, e só entra nela quando funcionar.
+- `chave` é `null` se não há chave. `final` são as 4 últimas letras e só vai para a tela, nunca para a IA. A chave inteira não volta em resposta nenhuma: o campo de colar começa sempre vazio.
+- `podeGuardarChave: false` quer dizer que este computador não tem a proteção do Windows; esconda o campo da chave.
+- O aviso `configuracoes`, em `/eventos`, chega quando algo muda. Ele vem vazio: leia de novo.
+- As chaves ficam em `%LOCALAPPDATA%\GeradorDeVideo` (troque com `GERADOR_AJUSTES`; **use uma pasta provisória nos testes**), fechadas pela proteção do Windows para o usuário atual. Uma IA com acesso livre ao computador, rodando como o mesmo usuário, conseguiria abri-las por fora do programa.
+- Serviço novo é mais um item em `programa/ajustes/conexoes.ts`, com um teste que fale de verdade com ele.
+- Os padrões valem para `criar_do_tema` e `criar_video` quando o campo não é enviado.
 
 ## O que ainda é de mentira
 

@@ -1,4 +1,5 @@
 import type * as z from 'zod';
+import type { Ajustes } from '../ajustes/ajustes.ts';
 import type { Encaixes } from '../encaixes/tipos.ts';
 import type { Fila } from '../fila.ts';
 import type { Autor, Guarda } from '../guarda/guarda.ts';
@@ -7,6 +8,7 @@ export interface Programa {
   guarda: Guarda;
   fila: Fila;
   encaixes: Encaixes;
+  ajustes: Ajustes;
 }
 export interface Contexto extends Programa {
   autor: Exclude<Autor, 'programa'>;
