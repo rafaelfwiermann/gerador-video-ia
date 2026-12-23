@@ -110,6 +110,7 @@ test('desenhar, refazer sozinho depois de mexer, mostrar o que falhou e tentar d
   await ate(pagina, "document.querySelector('.tc.refazendo')?.dataset.id === 'manha'", 'marcar na tira');
   await salvo('o desenho novo', async () => (await cena(0)).animacao.bloco?.sha256 !== antes);
   assert.equal(motor.pedidos, 4, 'só a cena que mudou');
+  await ate(pagina, "document.querySelector('#recados').textContent.includes('Cena 1 refeita.')", 'avisar que a cena ficou pronta');
 
   motor.demora = 30;
   motor.falha = 'A placa de vídeo está ocupada.';
@@ -120,6 +121,20 @@ test('desenhar, refazer sozinho depois de mexer, mostrar o que falhou e tentar d
   motor.falha = null;
   await clicar(pagina, 'Tentar de novo');
   await ate(pagina, "!document.querySelector('.refaz-bt') && !document.querySelector('.aviso-refaz')", 'ficar tudo pronto');
+  assert.deepEqual(erros, []);
+});
+
+test('em Andamento: os personagens aparecem, e dá para ouvir a narração enquanto as cenas são desenhadas', async (t) => {
+  const { pagina, erros, motor, pessoa, video } = await abrirSino(t);
+  motor.demora = 2500;
+  await pagina.evaluate(`location.hash = '#/andamento/${video}'`);
+  await ate(pagina, "document.querySelector('.and-elenco .elenco-i b')?.textContent === 'João'", 'o elenco');
+  await pessoa('produzir', { video });
+  await ate(pagina, "document.querySelector('.and h1')", 'a tela');
+  await clicar(pagina, 'Ouvir a narração');
+  await clicar(pagina, 'Parar de ouvir');
+  await ate(pagina, "document.querySelector('#and-ac').textContent.includes('Ouvir a narração')", 'voltar o botão');
+  await ate(pagina, `location.hash === '#/video/${video}'`, 'ir para o editor quando fica pronto', 20_000);
   assert.deepEqual(erros, []);
 });
 

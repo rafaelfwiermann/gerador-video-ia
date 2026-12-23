@@ -1,3 +1,5 @@
+/* Personagens em Andamento: aqui aparecem de uma vez, sem a entrada do protótipo */
+.and-elenco[hidden] { display: none; } .and-elenco .elenco-i { --ve: 1; grid-template-columns: 44px minmax(0, 260px); } .and-elenco .elenco-i small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .and-elenco .and-lugar { opacity: 1; }
 /* Criar e Andamento na tela real: o que muda em relação ao protótipo. */
 .tipo-t img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .ou { display: flex; align-items: center; justify-content: space-between; gap: 12px; }

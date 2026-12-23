@@ -63,7 +63,7 @@ test('na própria imagem: escolhe, edita o texto, arrasta, desfaz e refaz', asyn
   await pagina.keyboard.press('z');
   await salvo('desfazer o lugar', async () => (await peca(0, 'titulo')).lugar === null);
   assert.equal((await peca(0, 'titulo')).texto, 'A chuva nasce no mar', 'só a última mudança volta');
-  await ate(pagina, "document.querySelector('#recados').textContent.includes('Desfeito')", 'o recado');
+  await ate(pagina, "document.querySelector('#recados').textContent.includes('Desfeito: mudou')", 'o recado dizer o que voltou');
   await pagina.keyboard.press('y');
   await pagina.keyboard.up('Control');
   await salvo('refazer', async () => (await peca(0, 'titulo')).lugar !== null);

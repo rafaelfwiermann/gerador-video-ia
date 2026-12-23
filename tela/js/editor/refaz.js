@@ -3,7 +3,7 @@
  * e o pedido automático depois que a pessoa mexe em uma cena já desenhada.
  */
 import { $, $$, botao, el, esc, plural } from '../base.js';
-import { abrirJanelinha, fecharJanelinha } from '../avisos.js';
+import { abrirJanelinha, fecharJanelinha, recado } from '../avisos.js';
 import { atual } from '../aberto.js';
 import { existe, pedir } from '../servidor.js';
 import { fazerOQueFalta } from './acoes.js';
@@ -38,8 +38,15 @@ export function refaz(visor) {
     if (!existe('andamento')) return;
     const r = await pedir('andamento', { video: atual.id });
     if (!viva || vez !== pedido || !r.ok || !atual) return;
+    // Quem fica pronto sai da lista; o que parou ou falhou continua nela.
+    // Uma cena rápida pode ir de "na fila" a pronta entre duas leituras: também conta.
+    const saiu = pecas.filter((p) => p.tipo === 'desenho' && ['fazendo', 'na_fila'].includes(p.estado) && !r.dados.pecas.some((x) => x.tipo === 'desenho' && x.cena === p.cena));
     pecas = r.dados.pecas;
     falta = r.dados.faltaSegundos;
+    for (const p of saiu) {
+      const i = atual.cenas.findIndex((c) => c.id === p.cena) + 1;
+      if (i) recado(`Cena ${i} ${p.temAntiga ? 'refeita' : 'desenhada'}.`);
+    }
     pintar();
   }
 
@@ -52,7 +59,7 @@ export function refaz(visor) {
     if (vivas.length || falhas.length) {
       const numero = (p) => atual.cenas.findIndex((c) => c.id === p.cena) + 1;
       const texto = desenhos.length
-        ? desenhos.length === 1 ? `Desenhando a cena ${numero(desenhos[0])}` : `Desenhando ${desenhos.length} cenas`
+        ? `Desenhando a cena ${numero(desenhos[0])}${desenhos.length > 1 ? ` e mais ${desenhos.length - 1}` : ''}${falta ? ` · ${falta < 90 ? `${Math.round(falta)} s` : `${Math.round(falta / 60)} min`}` : ''}`
         : vivas.length ? `Fazendo ${plural(vivas.length, 'peça', 'peças')}` : `${plural(falhas.length, 'peça não deu certo', 'peças não deram certo')}`;
       const b = botao(`refaz-bt${falhas.length && !vivas.length ? ' falhou' : ''}`, `${esc(texto)}<i></i>`, () => abrirLista(b));
       b.setAttribute('aria-haspopup', 'dialog');
