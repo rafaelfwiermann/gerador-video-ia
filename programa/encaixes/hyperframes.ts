@@ -1,16 +1,16 @@
-/** Ligação com o HyperFrames 0.10.63: tira quadros e mede problemas visuais, com o Chrome sem janela. */
+/** Ligação com o HyperFrames 0.10.63: tira quadros e mede problemas visuais, com o chrome-headless-shell. */
 import { existsSync } from 'node:fs';
 import { readFile, stat } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import * as z from 'zod';
-import { acharChrome } from '../chrome.ts';
+import { navegadorDeDesenho } from '../chrome.ts';
 import { gravarInteiro } from '../guarda/arquivos.ts';
 import { rodar } from '../processo.ts';
 import type { ContextoDoTrabalho, Fotografo, ProblemaVisual } from './tipos.ts';
 
 const raizDoMotor = dirname(createRequire(import.meta.url).resolve('hyperframes/package.json'));
-const COMANDO = join(raizDoMotor, 'bin', 'hyperframes.mjs');
+export const COMANDO_DO_MOTOR = join(raizDoMotor, 'bin', 'hyperframes.mjs');
 export const ARQUIVOS_DA_PREVIA = {
   'runtime.js': join(raizDoMotor, 'dist', 'hyperframe.runtime.iife.js'),
   'player.js': join(raizDoMotor, 'dist', 'hyperframes-player.global.js'),
@@ -30,30 +30,35 @@ const Conferencia = z.object({
   contrast: z.object({ findings: z.array(Achado) }),
 });
 
+/** Estatísticas, avisos de versão, instalações e o navegador de reserva ficam sempre desligados. */
+export const ambienteDoMotor = (casa: string): NodeJS.ProcessEnv => ({
+  ...process.env,
+  DO_NOT_TRACK: '1',
+  HYPERFRAMES_NO_TELEMETRY: '1',
+  HYPERFRAMES_NO_UPDATE_CHECK: '1',
+  HYPERFRAMES_SKIP_SKILLS: '1',
+  HYPERFRAMES_NO_AUTO_INSTALL: '1',
+  HYPERFRAMES_NO_OPTIONAL_INSTALL: '1',
+  HYPERFRAMES_NO_WARM_CHECK: '1',
+  HYPERFRAMES_CONFIG_DIR: join(casa, 'ajustes'),
+  HYPERFRAMES_CACHE_DIR: join(casa, 'cache'),
+  // Outros nomes que o motor também lê: só vale o navegador que este programa escolher.
+  HYPERFRAMES_BROWSER_PATH: undefined,
+  PRODUCER_HEADLESS_SHELL_PATH: undefined,
+  PUPPETEER_EXECUTABLE_PATH: undefined,
+  CI: undefined,
+  NODE_OPTIONS: undefined,
+});
+
 /** `casa`: pasta do próprio programa para os ajustes e o cache do HyperFrames. Nada vai para a pasta do usuário. */
 export function hyperframes(casa: string): Fotografo {
   async function chamar(args: string[], ctx: ContextoDoTrabalho): Promise<unknown> {
     // Sem isto, ele copia para cá a configuração de outro uso do HyperFrames neste computador.
     const ajustes = join(casa, 'ajustes', 'config.json');
     if (!existsSync(ajustes)) await gravarInteiro(ajustes, '{"telemetryEnabled":false}\n');
-    const ambiente: NodeJS.ProcessEnv = {
-      ...process.env,
-      // Estatísticas, avisos de versão, instalações e o Chrome de reserva ficam sempre desligados.
-      DO_NOT_TRACK: '1',
-      HYPERFRAMES_NO_TELEMETRY: '1',
-      HYPERFRAMES_NO_UPDATE_CHECK: '1',
-      HYPERFRAMES_SKIP_SKILLS: '1',
-      HYPERFRAMES_NO_AUTO_INSTALL: '1',
-      HYPERFRAMES_NO_OPTIONAL_INSTALL: '1',
-      HYPERFRAMES_NO_WARM_CHECK: '1',
-      HYPERFRAMES_CONFIG_DIR: join(casa, 'ajustes'),
-      HYPERFRAMES_CACHE_DIR: join(casa, 'cache'),
-      HYPERFRAMES_BROWSER_PATH: acharChrome(),
-      CI: undefined,
-      NODE_OPTIONS: undefined,
-    };
+    const ambiente = { ...ambienteDoMotor(casa), HYPERFRAMES_BROWSER_PATH: navegadorDeDesenho() };
     const opcoes = { pasta: ctx.pasta, sinal: ctx.sinal, limiteMs: 150_000, ambiente };
-    const { saida } = await rodar(process.execPath, [COMANDO, ...args, '--json', '--no-browser-gpu'], opcoes).catch((erro: Error & { saida?: string; erros?: string }) => {
+    const { saida } = await rodar(process.execPath, [COMANDO_DO_MOTOR, ...args, '--json', '--no-browser-gpu'], opcoes).catch((erro: Error & { saida?: string; erros?: string }) => {
       // O conferidor sai com erro quando acha problemas; a resposta dele continua valendo.
       if (erro.saida?.includes('"layout"')) return { saida: erro.saida };
       const detalhe = erro.saida?.match(/"message": "([^"]+)/)?.[1] ?? erro.erros?.trim().split('\n').at(-1) ?? '';

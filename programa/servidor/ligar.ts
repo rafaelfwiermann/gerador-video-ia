@@ -1,8 +1,7 @@
 /** Liga ou desliga o programa. Uso: node programa/servidor/ligar.ts [--sem-tela | --desligar] */
-import { spawn } from 'node:child_process';
 import { mkdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
-import { acharChrome } from '../chrome.ts';
+import { mostrarParaPessoa } from '../chrome.ts';
 import { encaixesAtuais } from '../encaixes/index.ts';
 import { Fila } from '../fila.ts';
 import { Guarda } from '../guarda/guarda.ts';
@@ -15,7 +14,7 @@ const pasta = pastaDosVideos();
 
 const abrirTela = (link: string) => {
   try {
-    spawn(acharChrome(), [link], { detached: true, stdio: 'ignore' }).on('error', (e) => console.error(e.message)).unref();
+    mostrarParaPessoa(link);
   } catch (erro) {
     console.error(erro instanceof Error ? erro.message : erro);
   }

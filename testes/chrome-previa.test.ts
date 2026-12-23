@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { launch } from 'puppeteer-core';
-import { acharChrome } from '../programa/chrome.ts';
+import { navegadorDeDesenho } from '../programa/chrome.ts';
 import { ligarServidor } from '../programa/servidor/servidor.ts';
 import { comUmaCena, pastaTemporaria } from './apoio.ts';
 
@@ -16,8 +16,8 @@ test('prévia no navegador: toca e pula no tempo, presa e sem poder mandar no pr
   const s = await ligarServidor(p, { porta: 0, tela, abrirTela: () => {}, desligar: () => {} });
   t.after(() => s.fechar());
   const perfil = await mkdtemp(join(tmpdir(), 'gerador-perfil-'));
-  const navegador = await launch({ executablePath: acharChrome(), headless: true, args: ['--no-sandbox', '--mute-audio'], userDataDir: perfil });
-  // Fechar antes de apagar o perfil: ao contrário, o Chrome fica aberto e segura a pasta.
+  const navegador = await launch({ executablePath: navegadorDeDesenho(), headless: 'shell', args: ['--no-sandbox', '--mute-audio'], userDataDir: perfil });
+  // Fechar antes de apagar o perfil: ao contrário, o navegador fica aberto e segura a pasta.
   t.after(async () => {
     await navegador.close();
     await rm(perfil, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });

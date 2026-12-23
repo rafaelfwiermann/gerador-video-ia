@@ -9,6 +9,7 @@
   "scripts": {
     "ligar": "node programa/servidor/ligar.ts",
     "desligar": "node programa/servidor/ligar.ts --desligar",
+    "navegador": "node programa/instalar-navegador.ts",
     "mcp": "node programa/mcp/iniciar.ts",
     "conferir": "node scripts/conferir.mjs",
     "lint": "oxlint --deny-warnings",

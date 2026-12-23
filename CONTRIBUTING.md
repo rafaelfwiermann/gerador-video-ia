@@ -88,4 +88,15 @@ Cada execução conta 1 minuto da cota (o GitHub arredonda para cima). O plano g
 
 - Node 24.12 ou mais novo roda o TypeScript direto; não há etapa de montagem.
 - Versões das bibliotecas são fixas, e nenhuma roda comando ao ser instalada (`.npmrc`).
+- `npm run navegador` baixa o navegador de desenho para dentro do projeto (uma vez).
 - Teste novo fica em `testes/`, termina em `.test.ts` e deve durar poucos segundos.
+
+## Navegador
+
+O Chrome, o Edge e o Chromium completos, abertos com perfil novo, fazem o Windows contar uma senha errada. Com 10 em 10 minutos, a conta do computador é bloqueada.
+
+- **Quadros, folhas, medições e testes** usam só o `chrome-headless-shell`, por `navegadorDeDesenho()` em `programa/chrome.ts`. Se ele faltar, o programa recusa e explica; nunca usa outro no lugar.
+- **Mostrar a tela** usa o Chrome da pessoa, por `mostrarParaPessoa()`, só com o endereço: sem perfil novo e sem modo automático.
+- `GERADOR_CHROME` troca só o navegador de desenho.
+
+`testes/navegador.test.ts` falha se alguém misturar os dois.
