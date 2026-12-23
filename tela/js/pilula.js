@@ -24,9 +24,9 @@ export async function pintarPilula() {
   if (!lugar) return;
   if (!t || !vivos.has(t.id)) return void lugar.replaceChildren();
   let b = $('.pilula', lugar);
-  if (!b || b.dataset.video !== t.video) {
-    b = botao('pilula', '<i></i><span></span>', () => (location.hash = `#/andamento/${t.video}`));
-    b.dataset.video = t.video;
+  if (!b || b.dataset.trabalho !== t.id) {
+    b = botao('pilula', '<i></i><span></span>', () => (location.hash = `#/${t.tipo === 'mp4' ? 'video' : 'andamento'}/${t.video}`));
+    b.dataset.trabalho = t.id;
     lugar.replaceChildren(b);
   }
   const mais = vivos.size - 1;
@@ -43,7 +43,7 @@ ouvir('trabalho', async (t) => {
       titulos.delete(t.video);
       const nome = await tituloDe(t.video);
       const texto = { roteiro: `O roteiro de “${nome}” está pronto para você ler.`, produzir: `“${nome}” está pronto para ver.`, mp4: `O MP4 de “${nome}” está pronto.` }[t.tipo];
-      if (t.estado === 'falhou') recado(`“${nome}” parou: ${t.erro}`, 'Ver', () => (location.hash = `#/andamento/${t.video}`), 9000);
+      if (t.estado === 'falhou') recado(`“${nome}” parou: ${t.erro}`, 'Ver', () => (location.hash = `#/${t.tipo === 'mp4' ? 'video' : 'andamento'}/${t.video}`), 9000);
       else if (texto) recado(texto, 'Abrir', () => (location.hash = `#/${t.tipo === 'roteiro' ? 'andamento' : 'video'}/${t.video}`), 9000);
     }
   }

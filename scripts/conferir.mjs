@@ -1,12 +1,14 @@
 // Roda lint, tipos e testes ao mesmo tempo. Uso: npm run conferir
 import { spawn } from 'node:child_process';
+import { availableParallelism } from 'node:os';
 import { join } from 'node:path';
 
 const bin = (nome) => join('node_modules', nome);
 const partes = {
   lint: [bin('oxlint/bin/oxlint'), '--deny-warnings'],
   tipos: [bin('typescript/bin/tsc')],
-  testes: ['--test', '--test-timeout=60000', '--test-force-exit', 'testes/**/*.test.ts'],
+  // Os testes da tela passam quase todo o tempo esperando; com 2 processadores, o Node rodaria um arquivo por vez.
+  testes: ['--test', `--test-concurrency=${Math.max(2, availableParallelism() - 1)}`, '--test-timeout=60000', '--test-force-exit', 'testes/**/*.test.ts'],
   repositorio: ['--test', 'scripts/verificar.test.mjs'],
 };
 

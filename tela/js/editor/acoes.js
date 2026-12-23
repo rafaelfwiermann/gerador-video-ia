@@ -246,9 +246,11 @@ export async function colocarSom(midia, nome) {
   if (!cena) return void recado('O vídeo ainda não tem cenas.');
   const ponto = pontoMaisPerto(cena, ed.previa.tempo);
   const id = novoId('som');
+  const { aba, sel } = ed;
   const r = await fazer('alterar_cena', { cena: cena.id, sons: [{ id, midia, entra: ponto.em }] });
   if (!r.ok) return;
-  selecionar({ tipo: 'som', cena: cena.id, id });
+  // Se a pessoa já foi para outra aba enquanto salvava, não a puxa de volta: o recado conta onde o som entrou.
+  if (ed.aba === aba && (ed.sel === sel || ed.sel === null)) selecionar({ tipo: 'som', cena: cena.id, id });
   comDesfazer(`${nome} entrou em ${ponto.nome}.`);
 }
 export async function apagarSom(idDaCena, id) {
@@ -341,6 +343,19 @@ export async function fazerOQueFalta() {
   const r = await pedir('produzir', { video: atual.id });
   if (!r.ok) recado(r.erro.mensagem);
   return r.ok;
+}
+
+/* ---------- avisos ---------- */
+
+/** O conserto de um clique que o aviso oferece. "todos" arruma o que impede o MP4 e tem conserto. */
+export async function consertarAviso(aviso) {
+  const r = await fazer('consertar_aviso', { aviso });
+  if (!r.ok) return;
+  if (r.dados.trabalho) recado('Fazendo agora. O aviso some quando terminar.');
+  else comDesfazer(aviso === 'todos' ? 'Tudo arrumado.' : 'Arrumado.');
+}
+export async function aceitarAvisos(ids) {
+  for (const aviso of ids) if (!(await fazer('aceitar_aviso', { aviso })).ok) return;
 }
 
 /* ---------- fotos ---------- */

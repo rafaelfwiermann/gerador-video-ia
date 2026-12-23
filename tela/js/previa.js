@@ -104,6 +104,12 @@ export class Previa extends EventTarget {
     }
     this.dispatchEvent(new Event('trocou'));
     this.#avisar();
+    // Com a máquina ocupada, o motor às vezes acaba de carregar depois do pedido e mostra outro ponto: confirma o certo.
+    for (const ms of [250, 1000]) {
+      setTimeout(() => {
+        if (nova === this.#frente && !this.#tocando && !this.#trocando) nova.seek(Math.min(this.#tempo, Math.max(0, nova.duration - 0.04)));
+      }, ms);
+    }
   }
 
   get temAntiga() {

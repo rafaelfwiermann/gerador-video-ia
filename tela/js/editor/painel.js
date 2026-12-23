@@ -11,6 +11,7 @@ import { abaIa } from './abas/ia.js';
 import { abaPeca } from './abas/peca.js';
 import { abaFala, abaSom, abaSons } from './abas/sons.js';
 import { abaVisual } from './abas/visual.js';
+import { painelConferir } from './conferir.js';
 import { cenaAtual, ed, falaEscolhida, pecaEscolhida, sinal, somEscolhido } from './estado.js';
 import { cartaoDaIa } from './ia-mudou.js';
 
@@ -62,6 +63,21 @@ export function painel(lado) {
   const rolagem = $('.lado-rola', lado)?.scrollTop ?? 0;
   const foco = document.activeElement;
   const nomeDoFoco = lado.contains(foco) ? nomeDe(foco) : null;
+  const devolverFoco = () => {
+    if (!nomeDoFoco) return;
+    $$('button, select, a, input:is([type=checkbox], [type=range])', lado)
+      .find((b) => nomeDe(b) === nomeDoFoco)
+      ?.focus({ preventScroll: true });
+  };
+
+  if (ed.conferindo) {
+    const altura = $('.conf-rola', lado)?.scrollTop ?? 0;
+    lado.closest('.ed').classList.remove('sem-lado');
+    lado.replaceChildren(...painelConferir());
+    $('.conf-rola', lado).scrollTop = altura;
+    mostrado = '';
+    return void devolverFoco();
+  }
 
   const abas = el('div', 'abas');
   abas.setAttribute('role', 'tablist');
@@ -103,12 +119,7 @@ export function painel(lado) {
   const agora = [ed.aba, ed.sub?.tipo, cenaAtual()?.id, ed.sel?.id].join('/');
   if (agora === mostrado) dentro.scrollTop = rolagem;
   mostrado = agora;
-  if (nomeDoFoco) {
-    $$('button, select, input:is([type=checkbox], [type=range])', lado)
-      .find((b) => nomeDe(b) === nomeDoFoco)
-      ?.focus({ preventScroll: true });
-  }
-  return undefined;
+  return void devolverFoco();
 }
 
 /** Redesenha assim que a pessoa largar o campo em que estava. */

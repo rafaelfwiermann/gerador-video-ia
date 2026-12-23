@@ -13,6 +13,8 @@ export const ed = {
   aberta: null,
   /** O painel do lado está aberto? */
   lado: true,
+  /** O painel do lado virou a conferência antes do MP4? */
+  conferindo: false,
   /** Linha do tempo aberta, em vez da tira de cenas */
   completa: false,
   /** Zoom da linha do tempo: pixels por segundo */
@@ -23,7 +25,10 @@ export const ed = {
   daIa: null,
 };
 
-/* As partes do editor se avisam por aqui: "sel" (escolheu outra coisa) e "painel" (é preciso redesenhar o lado). */
+/*
+ * As partes do editor se avisam por aqui: "sel" (escolheu outra coisa), "painel" (é preciso redesenhar o lado),
+ * "verificou" (chegaram os avisos) e "editar" (sair da conferência).
+ */
 const sinais = new EventTarget();
 export function aoSinal(nome, fazer) {
   sinais.addEventListener(nome, fazer);
