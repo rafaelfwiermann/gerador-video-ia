@@ -86,6 +86,8 @@ export async function telaEditor(lugar, id) {
   document.title = 'Abrindo · Carretel';
   lugar.replaceChildren(el('div', 'vazio', '<p>Abrindo o vídeo…</p>'));
   const motivo = await abrir(id);
+  // A pessoa já foi para outra tela: o vídeo aberto agora pode ser o dela, e não se mexe nele.
+  if (!lugar.isConnected) return undefined;
   if (!atual || atual.id !== id) {
     if (motivo) {
       const no = el('div', 'vazio', `<h2>Este vídeo não abriu</h2><p>${esc(motivo)}</p>`);
