@@ -45,6 +45,8 @@ export async function telaAndamento(lugar, id) {
   document.title = 'Fazendo o vídeo · Carretel';
   lugar.replaceChildren(el('div', 'vazio', '<p>Abrindo…</p>'));
   const motivo = await abrir(id);
+  // A pessoa já foi para outra tela: o vídeo aberto agora pode ser o dela, e não se mexe nele.
+  if (!lugar.isConnected) return undefined;
   if (!atual || atual.id !== id) {
     if (motivo) lugar.replaceChildren(el('div', 'vazio', `<h2>Este vídeo não abriu</h2><p>${esc(motivo)}</p>`));
     return fechar;

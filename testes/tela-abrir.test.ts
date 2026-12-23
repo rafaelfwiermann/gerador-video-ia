@@ -73,6 +73,34 @@ test('se o motor se perde logo depois de uma troca, a imagem volta para o ponto 
   assert.deepEqual(erros, []);
 });
 
+test('sair de um vídeo que ainda está abrindo: a outra tela fica, e o outro vídeo abre', async (t) => {
+  const { pagina, erros, ia } = await abrirTela(t);
+  const { video: um } = (await ia('criar_exemplo', { qual: 'de_onde_vem_a_chuva' })).dados as { video: string };
+  const { video: dois } = (await ia('criar_exemplo', { qual: 'sino_da_padaria' })).dados as { video: string };
+  // Segura a leitura do primeiro vídeo até a pessoa já estar em outro lugar.
+  let solta = Promise.withResolvers<void>();
+  await pagina.setRequestInterception(true);
+  pagina.on('request', (r) => {
+    const segurar = r.url().endsWith('/api/ler_video') && r.postData()?.includes(um);
+    void (segurar ? solta.promise.then(() => r.continue()) : r.continue());
+  });
+  await pagina.evaluate(`location.hash = '#/video/${um}'`);
+  await ate(pagina, "document.querySelector('.vazio')?.textContent.includes('Abrindo')", 'começar a abrir');
+  await pagina.evaluate("location.hash = '#/meus'");
+  await ate(pagina, "document.querySelectorAll('.fita').length === 2", 'a lista');
+  solta.resolve();
+  await new Promise((ok) => setTimeout(ok, 1500));
+  assert.deepEqual(await pagina.evaluate("[document.querySelector('.meus') !== null, document.querySelector('.ed') !== null]"), [true, false]);
+
+  solta = Promise.withResolvers<void>();
+  await pagina.evaluate(`location.hash = '#/video/${um}'`);
+  await ate(pagina, "document.querySelector('.vazio')?.textContent.includes('Abrindo')", 'começar a abrir de novo');
+  await pagina.evaluate(`location.hash = '#/video/${dois}'`);
+  solta.resolve();
+  await ate(pagina, "document.querySelector('.ed') && document.querySelector('.nome-video').value.includes('sino')", 'o segundo vídeo abrir');
+  assert.deepEqual(erros, []);
+});
+
 test('lista: procura, muda o nome, manda para a lixeira e mostra o vídeo que não abriu', async (t) => {
   const { pagina, erros, ia, guarda } = await abrirTela(t);
   await clicar(pagina, 'Meus vídeos');
