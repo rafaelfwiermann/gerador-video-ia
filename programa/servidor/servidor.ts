@@ -17,6 +17,7 @@ import { ErroDoPedido, type CodigoDeErro } from '../erros.ts';
 import { caminhoSeguro } from '../guarda/caminhos.ts';
 import { montarHtml, REGRA_DE_CONTEUDO } from '../montagem/html.ts';
 import { PASTA_DAS_FONTES } from '../montagem/pasta.ts';
+import { NA_PREVIA } from '../montagem/na-previa/index.ts';
 import { executar, operacoesPara } from '../operacoes/index.ts';
 import type { Contexto, Programa } from '../operacoes/tipos.ts';
 
@@ -181,7 +182,7 @@ export async function ligarServidor(programa: Programa, opcoes: OpcoesDoServidor
     const presa = { 'access-control-allow-origin': '*', 'cross-origin-resource-policy': 'cross-origin' };
     if (resto === 'index.html') {
       const { html } = montarHtml(await programa.guarda.ler(video));
-      const pagina = html.replace('</title>', '</title>\n<script src="../_motor/runtime.js"></script>');
+      const pagina = html.replace('</title>', `</title>\n${NA_PREVIA.antes}<script src="../_motor/runtime.js"></script>`);
       res.writeHead(200, {
         ...presa,
         'content-type': 'text/html; charset=utf-8',
@@ -254,7 +255,7 @@ export async function ligarServidor(programa: Programa, opcoes: OpcoesDoServidor
     if (previa) {
       if (req.headers.host !== `127.0.0.1:${porta}` || !mesmaChave(previa[1] ?? '', chaveDaPrevia)) throw new Recusado(403, 'Prévia não permitida.');
       if (previa[2] === '_motor') {
-        const arquivo = previa[3] === 'runtime.js' ? ARQUIVOS_DA_PREVIA['runtime.js'] : null;
+        const arquivo = previa[3] === 'runtime.js' ? ARQUIVOS_DA_PREVIA['runtime.js'] : NA_PREVIA.arquivos.get(previa[3] ?? '');
         if (!arquivo) throw new Recusado(404, 'Não encontrado.');
         return entregarArquivo(req, res, arquivo, { 'access-control-allow-origin': '*' });
       }
