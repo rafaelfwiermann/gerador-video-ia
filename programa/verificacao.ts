@@ -3,6 +3,7 @@ import type { Guarda } from './guarda/guarda.ts';
 import { caminhoSeguro } from './guarda/caminhos.ts';
 import { impressaoDoArquivo } from './guarda/midias.ts';
 import type { Video } from './modelo/esquema.ts';
+import { arquivosDoHtml } from './modelo/html-seguro.ts';
 import { gravacaoVale } from './modelo/impressao.ts';
 import { falas } from './modelo/percorrer.ts';
 import { blocoVale } from './modelo/producao.ts';
@@ -74,7 +75,9 @@ export function problemas(video: Video): Problema[] {
     }
   });
 
+  const noHtml = new Set(video.cenas.flatMap((c) => c.elementos.flatMap((e) => (e.tipo === 'html' ? arquivosDoHtml(e.codigo) : []))));
   const usadas = new Set([
+    ...video.midias.filter((m) => noHtml.has(m.arquivo)).map((m) => m.id),
     ...video.cenas.flatMap((c) => [...c.elementos.flatMap((e) => ('midia' in e ? [e.midia] : [])), ...c.sons.map((s) => s.midia)]),
     ...(video.musica.midia ? [video.musica.midia] : []),
   ]);

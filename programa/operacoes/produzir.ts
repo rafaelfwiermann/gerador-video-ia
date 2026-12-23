@@ -1,11 +1,11 @@
-import { readFile, writeFile } from 'node:fs/promises';
+import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import * as z from 'zod';
 import { ErroDoPedido } from '../erros.ts';
 import type { ContextoDoTrabalho, ImagemAchada } from '../encaixes/tipos.ts';
 import type { Trabalho } from '../fila.ts';
 import { aprovacoes, aprovar, retirarAprovacao } from '../guarda/aprovacao.ts';
-import { lerJson } from '../guarda/arquivos.ts';
+import { gravarInteiro, lerJson } from '../guarda/arquivos.ts';
 import { caminhoSeguro } from '../guarda/caminhos.ts';
 import { copiarParaMidia, impressaoDoArquivo } from '../guarda/midias.ts';
 import { Gravacao, Licenca, Midia, type Bloco, type Video } from '../modelo/esquema.ts';
@@ -26,7 +26,8 @@ async function gravarFala(ctx: Contexto, pasta: string, pedido: ReturnType<typeo
   const marca = impressao(pedido);
   const motor = `${voz.nome} + ${palavras.nome}`;
   const guardada = join(pasta, 'midia', 'vozes', `${impressao([marca, motor]).slice(0, 24)}.json`);
-  const pronta = Gravacao.safeParse(await lerJson(guardada));
+  // Anotação ilegível não vale: grava de novo.
+  const pronta = Gravacao.safeParse(await lerJson(guardada).catch(() => null));
   if (pronta.success) {
     const caminho = await caminhoSeguro(pasta, pronta.data.arquivo);
     if ((await impressaoDoArquivo(caminho).catch(() => '')) === pronta.data.sha256) return pronta.data;
@@ -53,12 +54,14 @@ async function gravarFala(ctx: Contexto, pasta: string, pedido: ReturnType<typeo
     motor,
     deMentira: voz.deMentira || palavras.deMentira,
   };
-  await writeFile(guardada, JSON.stringify(gravacao));
+  await gravarInteiro(guardada, JSON.stringify(gravacao));
   return gravacao;
 }
 
 function gerarVozes(ctx: Contexto, video: Video): Trabalho {
-  const faltam = falas(video).filter(({ fala }) => !gravacaoVale(video, fala));
+  // Com o motor real ligado, a voz de teste conta como falta.
+  const deVerdade = !ctx.encaixes.voz.deMentira && !ctx.encaixes.palavras.deMentira;
+  const faltam = falas(video).filter(({ fala }) => !gravacaoVale(video, fala) || (deVerdade && fala.gravacao?.deMentira));
   if (!faltam.length) throw new ErroDoPedido('invalido', 'Todas as vozes já estão gravadas.', 'Siga para as cenas ou use verificar.');
   return ctx.fila.adicionar({ video: video.id, tipo: 'vozes', faixa: 'pesada' }, async (trabalho) => {
     const prontas = new Map<string, Gravacao>();
@@ -86,7 +89,7 @@ function gerarVozes(ctx: Contexto, video: Video): Trabalho {
 /* ---------- animação 3D ---------- */
 
 function gerarAnimacoes(ctx: Contexto, video: Video): Trabalho {
-  const faltam = video.cenas.filter((c) => c.tipo === 'historia_animada').filter((c) => !blocoVale(video, c));
+  const faltam = video.cenas.filter((c) => c.tipo === 'historia_animada').filter((c) => !blocoVale(video, c) || (!ctx.encaixes.motor3d.deMentira && c.animacao.bloco?.deMentira));
   if (!faltam.length) throw new ErroDoPedido('invalido', 'Não há animação para fazer.', 'Use verificar para ver o que falta.');
   const semVoz = faltam.find((c) => c.falas.some((f) => !gravacaoVale(video, f)));
   if (semVoz) {
@@ -138,12 +141,17 @@ async function conferirAprovacao(ctx: Contexto, video: Video): Promise<void> {
   );
 }
 
-async function gerarMp4(ctx: Contexto, video: Video): Promise<Trabalho> {
+/** Aprovado, sem nada por arrumar e com os mesmos arquivos que a pessoa viu e ouviu. */
+async function conferirParaMp4(ctx: Contexto, video: Video): Promise<void> {
   await conferirAprovacao(ctx, video);
   const abertos = [...problemas(video), ...(await arquivosTrocados(ctx.guarda, video))].filter((p) => p.nivel === 'arrumar');
   if (abertos.length) {
     throw new ErroDoPedido('invalido', `Falta arrumar ${abertos.length} ponto(s) antes do MP4: ${abertos.map((p) => p.texto).join(' ')}`, 'Use verificar.', { problemas: abertos });
   }
+}
+
+async function gerarMp4(ctx: Contexto, video: Video): Promise<Trabalho> {
+  await conferirParaMp4(ctx, video);
   if (!ctx.encaixes.exportador) {
     throw new ErroDoPedido('falhou', 'A peça que gera o MP4 ainda não está ligada neste programa.', 'O vídeo continua salvo e aprovado; tente quando a peça for ligada.');
   }
