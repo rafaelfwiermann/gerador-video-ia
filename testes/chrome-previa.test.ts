@@ -13,7 +13,7 @@ test('prévia no navegador: toca e pula no tempo, presa e sem poder mandar no pr
   const p = await comUmaCena(t);
   const tela = await pastaTemporaria(t);
   await writeFile(join(tela, 'index.html'), '<!doctype html><script src="/motor/player.js"></script><body></body>');
-  const s = await ligarServidor(p, { porta: 0, tela, abrirTela: () => {} });
+  const s = await ligarServidor(p, { porta: 0, tela, abrirTela: () => {}, desligar: () => {} });
   t.after(() => s.fechar());
   const perfil = await mkdtemp(join(tmpdir(), 'gerador-perfil-'));
   const navegador = await launch({ executablePath: acharChrome(), headless: true, args: ['--no-sandbox', '--mute-audio'], userDataDir: perfil });

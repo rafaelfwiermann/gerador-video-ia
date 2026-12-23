@@ -107,6 +107,9 @@ test('desfazer o desfazer refaz; a mesma mudança não se desfaz duas vezes', as
   await mudar(g, v1, 'ia', 'Título', (v) => (v.titulo = 'Novo'));
   await g.desfazer(v1.id, 2, { versaoLida: 2, autor: 'pessoa' });
   await assert.rejects(g.desfazer(v1.id, 2, { versaoLida: 3, autor: 'pessoa' }), recusa('invalido', /já foi desfeita/));
+  // Como a tela escolhe: nada mais para desfazer, e uma para refazer.
+  const daPara = (await g.historico(v1.id)).filter((m) => m.daParaDesfazer);
+  assert.deepEqual(daPara.map((m) => [m.versao, m.desfez]), [[3, 2]]);
   assert.equal((await g.desfazer(v1.id, 3, { versaoLida: 3, autor: 'pessoa' })).video.titulo, 'Novo');
   assert.equal((await g.desfazer(v1.id, 2, { versaoLida: 4, autor: 'pessoa' })).video.titulo, 'O sino');
   await assert.rejects(g.desfazer(v1.id, 1, { versaoLida: 5, autor: 'pessoa' }), recusa('invalido'));
