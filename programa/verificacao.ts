@@ -7,7 +7,7 @@ import { trocasDaCena, type Troca } from './modelo/catalogo.ts';
 import type { Video } from './modelo/esquema.ts';
 import { gravacaoVale, impressao } from './modelo/impressao.ts';
 import { falas, midiasUsadas, semFoto } from './modelo/percorrer.ts';
-import { blocoVale } from './modelo/producao.ts';
+import { blocoVale, elencoDaCena } from './modelo/producao.ts';
 import { linhaDoTempo } from './modelo/tempo.ts';
 
 export interface Problema {
@@ -71,8 +71,7 @@ export function problemas(video: Video): Problema[] {
       } else if (bloco?.deMentira) {
         novo('arrumar', 'animacao_de_teste', `A animação da ${nome} é a de teste.`, 'Ligue o motor 3D real e gere de novo.', { cena: cena.id });
       }
-      const presentes = new Set([...cena.falas.map((f) => f.personagem), ...cena.animacao.acoes.map((a) => a.personagem)]);
-      for (const t of trocasDaCena(cena.animacao, video.personagens.filter((p) => presentes.has(p.id)))) {
+      for (const t of trocasDaCena(cena.animacao, elencoDaCena(video, cena))) {
         const { codigo, texto, resolver } = AVISO_DA_TROCA[t.oQue](t);
         novo('olhar', codigo, `${texto} (${nome})`, resolver, { cena: cena.id, ...(t.peca ? { peca: t.peca } : {}) });
       }
