@@ -100,7 +100,7 @@ export function aplicarRoteiro(video: Video, roteiro: Roteiro, vozes: string[]):
       const fala = falas.find((f) => posicoes(separar(f.texto), palavra).length > 0);
       return fala ? { em: 'palavra', fala: fala.id, palavra, vez: 1, ponto: 'inicio' } : { em: 'cena', ponto: 'inicio' };
     };
-    const comum = { id: id('c'), titulo: c.titulo, falas, elementos: [], sons: [], passagem: 'corte', respiroAntes: 0.35, respiroDepois: 0.55, duracaoMinima: 0 } as const;
+    const comum = { id: id('c'), titulo: c.titulo, falas, elementos: [], sons: [], passagem: 'corte', ar: 'nenhum', respiroAntes: 0.35, respiroDepois: 0.55, duracaoMinima: 0 } as const;
     if ('foto' in c) {
       const texto = c.textoNaTela;
       const elementos: Cena['elementos'] = texto
