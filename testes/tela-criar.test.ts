@@ -109,7 +109,7 @@ test('a IA muda o roteiro no instante do clique: nada é aprovado sem a pessoa l
 test('sem parar no roteiro: uma ideia pronta vira história animada com um clique', async (t) => {
   const { pagina, erros, unico, guarda } = await abrir(t);
   await pagina.evaluate("document.querySelector('#parar').click()");
-  await clicar(pagina, 'Criar já: O farol com medo do escuro');
+  await clicar(pagina, 'Criar já: Quem toca a sineta na praia?');
   await ate(pagina, "location.hash.startsWith('#/andamento/')", 'ir para o andamento');
   const { id } = await unico();
   await ate(pagina, `location.hash === '#/video/${id}'`, 'chegar ao editor sozinho', 30_000);

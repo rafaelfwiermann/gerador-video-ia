@@ -11,8 +11,8 @@ import { topo } from '../topo.js';
 
 const IDEIAS = [
   { tipo: 'historia_animada', imagem: 'ideia-sino.webp', titulo: 'O sino da padaria', tema: 'Um padeiro toca o sino toda manhã. Um dia o sino congela, e a montanha responde.' },
-  { tipo: 'historia_animada', imagem: 'ideia-cabrito.webp', titulo: 'O cabrito que comeu a música', tema: 'Na noite da festa da praça, a partitura some. O cabrito está de boca cheia.' },
-  { tipo: 'historia_animada', imagem: 'ideia-farol.webp', titulo: 'O farol com medo do escuro', tema: 'Um farol tem medo do escuro, até a noite em que um barquinho precisa dele.' },
+  { tipo: 'historia_animada', imagem: 'ideia-bilhete.webp', titulo: 'O bilhete no cesto de pão', tema: 'Um padeiro acha um bilhete sem nome no cesto de pão, e a vizinha resolve descobrir quem escreveu.' },
+  { tipo: 'historia_animada', imagem: 'ideia-sineta.webp', titulo: 'Quem toca a sineta na praia?', tema: 'Toda tarde uma sineta toca na praia. Um pescador desconfiado resolve descobrir quem é, e por quê.' },
   { tipo: 'imagens_reais', imagem: 'ideia-rios.jpg', titulo: 'Os rios que voam sobre o Brasil', tema: 'Como a floresta amazônica manda chuva para longe pelos rios voadores' },
   { tipo: 'imagens_reais', imagem: 'ideia-polvo.jpg', titulo: 'Por que o polvo tem três corações?', tema: 'Por que o polvo tem três corações e sangue azul' },
   { tipo: 'imagens_reais', imagem: 'ideia-cafe.jpg', titulo: 'O café não dá energia', tema: 'O café não dá energia: ele só esconde o cansaço' },

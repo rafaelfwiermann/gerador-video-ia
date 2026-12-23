@@ -139,3 +139,24 @@ test('o Claude é chamado sem ferramentas, sem ajustes da pessoa e sem chave de 
   const limpo = ambienteDoEscritor({ PATH: 'x', ANTHROPIC_API_KEY: 'a', ANTHROPIC_AUTH_TOKEN: 'b', CLAUDECODE: '1', CLAUDE_CODE_USE_BEDROCK: '1', CLAUDE_CONFIG_DIR: 'casa' });
   assert.deepEqual(limpo, { PATH: 'x', CLAUDE_CONFIG_DIR: 'casa' });
 });
+
+test('foto que falta dá um aviso só, e tirar a foto não faz ela voltar', async (t) => {
+  const p = await programaDeTeste(t);
+  const { dados } = await p.ia('criar_video', { titulo: 'O mar', tipo: 'imagens_reais' });
+  const video = dados['video'] as string;
+  await p.ia('salvar_roteiro', { video, versaoLida: 1, cenas: [{ id: 'c1', tipo: 'imagens_reais', falas: [{ id: 'f1', personagem: 'narrador', texto: 'O mar é fundo.' }] }] });
+  await p.ia('alterar_cena', { video, versaoLida: 2, cena: 'c1', campos: { busca: 'sea' } });
+  const daCena = async () => (await codigos(p, video)).filter((c) => c === 'sem_foto' || c === 'cena_vazia');
+  assert.deepEqual(await daCena(), ['sem_foto']);
+
+  await p.ia('alterar_cena', { video, versaoLida: 3, cena: 'c1', elementos: [{ id: 'q1', tipo: 'texto', papel: 'frase', texto: 'Mar' }] });
+  assert.equal((await esperar(p, (await p.ia('produzir', { video })).dados)).estado, 'pronto');
+  const antes = await p.guarda.ler(video);
+  const foto = antes.cenas[0]?.elementos.find((e) => e.tipo === 'foto');
+  assert.ok(foto, 'a foto entrou');
+  await p.ia('alterar_cena', { video, versaoLida: antes.versao, cena: 'c1', tirar: [foto.id] });
+  assert.equal((await esperar(p, (await p.ia('produzir', { video })).dados)).estado, 'pronto');
+  const depois = (await p.guarda.ler(video)).cenas[0];
+  assert.ok(depois?.tipo === 'imagens_reais' && depois.busca === '' && !depois.elementos.some((e) => e.tipo === 'foto'));
+  assert.deepEqual(await daCena(), []);
+});

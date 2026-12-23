@@ -21,7 +21,7 @@ import {
   type Video,
 } from '../modelo/esquema.ts';
 import { posicoes, separar } from '../modelo/palavras.ts';
-import { presosDaCena } from '../modelo/percorrer.ts';
+import { presosDaCena, temImagem } from '../modelo/percorrer.ts';
 import { acharCena, ParaMudar, respostaDoVideo, vozDeInicio } from './comum.ts';
 import { operacao } from './tipos.ts';
 
@@ -376,6 +376,8 @@ export const operacoesDeMudanca = [
           }
         }
         recalcularPosicoes(antes, cena);
+        // Quem tirou a foto não a quer de volta no próximo "fazer o que falta".
+        if (cena.tipo === 'imagens_reais' && e.campos.busca === undefined && temImagem(antes) && !temImagem(cena)) cena.busca = '';
       });
       return respostaDoVideo(ctx, video, { ver: `Use ver_quadro com cena "${e.cena}" para olhar o resultado.` });
     },

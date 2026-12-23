@@ -45,9 +45,11 @@ export const presos = (video: Video): Preso[] => video.cenas.flatMap(presosDaCen
 export const falas = (video: Video): { cena: Cena; fala: Fala }[] =>
   video.cenas.flatMap((cena) => cena.falas.map((fala) => ({ cena, fala })));
 
+export const temImagem = (cena: Cena): boolean => cena.elementos.some((e) => ['foto', 'video', 'html'].includes(e.tipo));
+
 /** Cenas que pediram uma foto e ainda não têm imagem nenhuma. */
 export const semFoto = (video: Video): Cena[] =>
-  video.cenas.filter((c) => c.tipo === 'imagens_reais' && c.busca !== '' && !c.elementos.some((e) => ['foto', 'video', 'html'].includes(e.tipo)));
+  video.cenas.filter((c) => c.tipo === 'imagens_reais' && c.busca !== '' && !temImagem(c));
 
 /** Só o que aparece ou toca, inclusive dentro de uma cena em HTML. */
 export function midiasUsadas(video: Video): Midia[] {

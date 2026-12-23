@@ -181,3 +181,37 @@ test('60 cenas na linha do tempo: toca, muda o zoom e redesenha sem travar', asy
   assert.ok(medir.zoom < 1000 && medir.quadros > 5, JSON.stringify(medir));
   assert.deepEqual(erros, []);
 });
+
+for (const [nome, depois] of [['direto', null], ['depois de mudar o som', 'som'], ['depois de trocar de cena', 'cena']] as const) {
+  test(`com a música escolhida, apagar tira a música e nenhuma cena: ${nome}`, async (t) => {
+    const { pagina, erros, ler, salvo } = await abrirSino(t);
+    const antes = await ler();
+    const cenas = antes.cenas.map((c) => c.id);
+    const marcada = "Boolean(document.querySelector('.c-musica.sel'))";
+    await pagina.evaluate("document.querySelector('.c-musica').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))");
+    await ate(pagina, marcada, 'mostrar a música escolhida');
+    if (depois === 'som') {
+      await clicar(pagina, 'Desligar som: Música');
+      await salvo('o mudo', async () => (await ler()).versao > antes.versao);
+      await ate(pagina, "document.querySelector('.l-pista[data-k=musica].muda')", 'redesenhar a linha');
+    }
+    if (depois === 'cena') {
+      const agulha = "document.querySelector('.agulha').getBoundingClientRect().x";
+      const onde = (await pagina.evaluate(agulha)) as number;
+      await pagina.keyboard.press('End');
+      await ate(pagina, `${agulha} > ${onde + 100}`, 'a agulha passar para outra cena');
+    }
+    assert.equal(await pagina.evaluate(marcada), true, 'a música continua escolhida');
+
+    await pagina.keyboard.press('s');
+    await ate(pagina, "document.querySelector('#recados').textContent.includes('não se divide')", 'explicar em vez de dividir a cena');
+    await pagina.evaluate("[...document.querySelectorAll('.l-barra button')].find((b) => b.textContent.trim() === 'Apagar').click()");
+    await salvo('tirar a música', async () => (await ler()).musica.midia === null);
+    assert.deepEqual((await ler()).cenas.map((c) => c.id), cenas);
+
+    await clicar(pagina, 'Desfazer');
+    await salvo('a música de volta', async () => (await ler()).musica.midia === antes.musica.midia);
+    assert.deepEqual((await ler()).cenas.map((c) => c.id), cenas);
+    assert.deepEqual(erros, []);
+  });
+}

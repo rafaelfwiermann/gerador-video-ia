@@ -255,7 +255,7 @@ export async function telaAndamento(lugar, id) {
       const quem = atual.dados.personagens.find((p) => p.id === fala.personagem);
       const nome = trilhaDaFala(fala) === 'narracao' ? '' : `${quem?.nome}: `;
       if (s.esperaLeitura) {
-        const linha = el('label', 'q-fala', nome ? `<small>${esc(quem.nome)}</small>` : '');
+        const linha = el('label', 'q-fala', `<small>${esc(nome ? quem.nome : 'Narrador')}</small>`);
         linha.append(
           campoDeTexto({
             nome: `Fala da cena ${i + 1}${nome ? `, ${quem.nome}` : ''}`,
