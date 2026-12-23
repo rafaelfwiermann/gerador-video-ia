@@ -123,6 +123,15 @@ const semComandos = (consulta: string) => consulta.replace(/[:"~*\\|()[\]{}<>=]/
 
 const HOSTS_WIKIMEDIA = ['upload.wikimedia.org', 'thumb.wikimedia.org'];
 
+/**
+ * A cópia de 330 pontos. Quando a foto é pequena, a fonte devolve o endereço do original (às vezes com
+ * "?utm_source=..."), que é grande demais: baixar originais em série faz a Wikimedia bloquear por minutos.
+ */
+export function pequena(url: string): string {
+  if (/\/\d+px-/.test(url)) return url.replace(/\/\d+px-/, '/330px-');
+  return url.replace(/^https:\/\/upload\.wikimedia\.org\/wikipedia\/commons\/([0-9a-f]\/[0-9a-f]{2})\/([^/?]+)(\?.*)?$/, 'https://thumb.wikimedia.org/wikipedia/commons/thumb/$1/$2/330px-$2');
+}
+
 async function wikimedia(rede: Rede, p: PedidoNaFonte): Promise<Candidata[]> {
   const video = p.tipo === 'video';
   const info = video ? 'videoinfo' : 'imageinfo';
@@ -192,7 +201,7 @@ async function wikimedia(rede: Rede, p: PedidoNaFonte): Promise<Candidata[]> {
         altura,
         duracao: video ? numero(dados['duration']) || null : null,
         data: meta('DateTimeOriginal').slice(0, 40) || null,
-        miniatura: mini?.replace(/\/\d+px-/, '/330px-') ?? null,
+        miniatura: mini ? pequena(mini) : null,
         avisos: restricoes ? [`A fonte avisa sobre outros direitos: ${restricoes.slice(0, 100)}.`] : [],
         arquivo: { url: arquivo, hosts: HOSTS_WIKIMEDIA },
       },

@@ -119,6 +119,17 @@ export async function telaAndamento(lugar, id) {
     pintar();
   }
 
+  /** Sem a chave gratuita quase só a Wikimedia atende: vale oferecer o atalho. */
+  async function sugerirPexels(no) {
+    const r = await pedir('ler_configuracoes');
+    const pexels = r.ok ? r.dados.conexoes.find((c) => c.id === 'pexels') : null;
+    if (!pexels || pexels.chave || !pexels.ligada || !no.isConnected || no.querySelector('button')) return;
+    no.append(
+      el('p', '', 'Para achar mais fotos, pegue a chave gratuita do Pexels e cole em Configurações.'),
+      botao('bt pq', 'Abrir Configurações', () => (location.hash = '#/configuracoes')),
+    );
+  }
+
   function pintarElenco(s) {
     const no = $('.and-elenco', lugar);
     const pessoas = atual.dados.personagens.filter((p) => p.papel !== 'narrador');
@@ -198,6 +209,7 @@ export async function telaAndamento(lugar, id) {
       // As fotos não travam o resto, mas a pessoa precisa saber por que faltaram e o que fazer.
       const porque = s.ultimo.resultado.porqueSemFoto ?? 'A busca não achou nenhuma foto gratuita que servisse.';
       falha.append(el('div', 'com-problema', `<h2>${s.semFoto > 1 ? 'Faltam' : 'Falta'} ${plural(s.semFoto, 'foto', 'fotos')}</h2><p>${esc(porque)}</p><p>O resto está salvo. Espere alguns minutos e clique em “Fazer o que falta”, ou abra no editor para escolher as fotos.</p>`));
+      void sugerirPexels(falha.lastElementChild);
     }
     desenharQuadros(s);
   }

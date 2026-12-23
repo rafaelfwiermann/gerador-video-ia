@@ -220,3 +220,20 @@ test('FFmpeg de verdade mede e reduz', { skip: !temFfmpeg }, async (t) => {
   await oficina.reduzir(grande, join(pasta, 'menor.jpg'), 2560, ctx);
   assert.equal((await oficina.medir(join(pasta, 'menor.jpg'), ctx)).largura, 2560);
 });
+
+test('miniatura recusada por excesso de pedidos não para as buscas', async (t) => {
+  let recusadas = 0;
+  const m = await montar(t, (url) => {
+    if (url.hostname === 'commons.wikimedia.org') return undefined;
+    recusadas++;
+    return new Response('', { status: 429, headers: { 'retry-after': '600' } });
+  }, { entreMiniaturas: 0 });
+  const [primeira, segunda] = await m.busca.buscar({ texto: 'mercado', quantos: 2 }, sinal());
+  assert.ok(primeira && segunda);
+  const trabalho = await m.trabalho();
+  assert.equal(await m.busca.miniatura(primeira, trabalho), null);
+  assert.equal(await m.busca.miniatura(segunda, trabalho), null);
+  assert.equal(recusadas, 1, 'depois da recusa, não insiste');
+  assert.equal(await m.busca.pausa(), 0);
+  assert.ok((await m.busca.buscar({ texto: 'feira', quantos: 1 }, sinal())).length);
+});

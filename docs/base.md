@@ -169,7 +169,8 @@ Em `ajustar_video`, um personagem enviado troca o antigo por inteiro. Para mudar
 - **Vídeos curtos:** a peça já busca e baixa (`tipo: "video"`), mas `buscar_imagens` ainda não pede vídeo e `usar_imagem` ainda recusa.
 - **Escolhas da pessoa:** chave do Pexels, fontes ligadas e compartilha-igual ficam nas [Configurações](#configurações-50). O que estava em `videos/_imagens/config.json` ou na variável `PEXELS_API_KEY` é trazido uma vez, ao ligar o programa, e a chave sai do arquivo antigo.
 - **Limites:** o Openverse sem chave aceita cerca de 10 buscas por dia; o programa só o usa quando falta resultado. O Wikimedia pede um contato na identificação; o programa manda uma genérica, e a fonte pode passar a recusar. As buscas ficam guardadas por 24 h.
-- O programa não olha a imagem: confira antes de aprovar. A [prova com cinco assuntos](../programa/encaixes/imagens-prova.md) mostra o que esperar.
+- **Quem escolhe a foto automática** é a IA que escreve (o Claude Code): para cada cena ela vê a fala, a busca e até 6 miniaturas, várias cenas em um pedido só, e diz quais servem, ou nenhuma. Ela recebe só texto e imagem, sem ferramentas nem arquivos (`programa/encaixes/olheiro-claude.ts`). Sem resposta, entra a primeira da lista. Se uma fonte pedir pausa de até 2 minutos, o programa completa as fotos no fim.
+- A IA pode errar: confira antes de aprovar. A [prova com cinco assuntos](../programa/encaixes/imagens-prova.md) mostra o que esperar.
 
 ## Configurações (#50)
 

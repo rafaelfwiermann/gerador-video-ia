@@ -6,8 +6,9 @@
  *
  * As escolhas da pessoa (chave do Pexels, fontes ligadas, compartilha-igual) vêm das Configurações.
  */
-import { rename, rm, open, stat } from 'node:fs/promises';
+import { readFile, rename, rm, open, stat } from 'node:fs/promises';
 import { join } from 'node:path';
+import { setTimeout as esperar } from 'node:timers/promises';
 import { ErroDoPedido } from '../erros.ts';
 import type { Midia } from '../modelo/esquema.ts';
 import { rodar } from '../processo.ts';
@@ -15,7 +16,7 @@ import { MAIOR_VIDEO, MENOR_FOTO, MENOR_VIDEO, OPENVERSE, PERGUNTAR, PEXELS, WIK
 import type { Candidata, PedidoNaFonte, TipoDeMidia } from './imagens-fontes.ts';
 import { criarRede, FalhaDaFonte } from './imagens-rede.ts';
 import type { Buscador } from './imagens-rede.ts';
-import type { BuscaDeImagens, ContextoDoTrabalho, ImagemAchada } from './tipos.ts';
+import type { BuscaDeImagens, ContextoDoTrabalho, ImagemAchada, Miniatura } from './tipos.ts';
 
 /** O que vai na resposta além do formato comum. */
 export interface ImagemReal extends ImagemAchada {
@@ -43,9 +44,19 @@ export interface Oficina {
 }
 
 const MAIOR_FOTO = 2560;
+/** Pausa pedida por uma fonte que vale a pena esperar no fim do trabalho. */
+export const PAUSA_QUE_SE_ESPERA = 120_000;
 const LIMITE_FOTO = 40 * 1024 ** 2;
 const LIMITE_VIDEO = 120 * 1024 ** 2;
 const MAIOR_AREA = 120_000_000;
+const LIMITE_MINIATURA = 600 * 1024;
+const ENTRE_MINIATURAS = 1200;
+/** De onde cada fonte serve as miniaturas. */
+const HOSTS_DA_MINIATURA: Record<string, readonly string[]> = {
+  wikimedia: ['upload.wikimedia.org', 'thumb.wikimedia.org'],
+  pexels: ['images.pexels.com'],
+  openverse: ['api.openverse.org'],
+};
 
 export const oficina: Oficina = {
   async medir(arquivo, ctx) {
@@ -124,6 +135,8 @@ export interface OpcoesDasImagens {
   anotar?: (fonte: string, falha: FalhaDaFonte | null) => Promise<void>;
   oficina?: Oficina;
   pausa?: number;
+  /** Intervalo entre duas miniaturas da mesma fonte. */
+  entreMiniaturas?: number;
 }
 
 const FONTES = [WIKIMEDIA, PEXELS, OPENVERSE];
@@ -271,7 +284,42 @@ export function imagensReais(pasta: string, opcoes: OpcoesDasImagens = {}) {
     return { arquivo };
   }
 
-  const busca: BuscaDeImagens = { nome: 'imagens reais (Wikimedia Commons, Pexels e Openverse)', deMentira: false, buscar, baixar };
+  /** Quando cada fonte aceita a próxima miniatura: pedidas em rajada, ela recusa. */
+  const proxima = new Map<string, number>();
+  async function miniatura(imagem: ImagemAchada, ctx: ContextoDoTrabalho): Promise<Miniatura | null> {
+    const c = achadas.get(imagem.ref);
+    if (!c?.miniatura) return null;
+    const chegando = join(ctx.pasta, 'miniatura.tmp');
+    const daqui = (proxima.get(c.fonte.id) ?? 0) - agora();
+    // Recusou há pouco: não insiste; a IA julga pelo título.
+    if (daqui > ENTRE_MINIATURAS * 3) return null;
+    try {
+      if (daqui > 0) await esperar(daqui, undefined, { signal: ctx.sinal });
+      proxima.set(c.fonte.id, agora() + (opcoes.entreMiniaturas ?? ENTRE_MINIATURAS));
+      const sinal = AbortSignal.any([ctx.sinal, AbortSignal.timeout(15_000)]);
+      await rede.arquivo(c.fonte, c.miniatura, HOSTS_DA_MINIATURA[c.fonte.id] ?? [], chegando, LIMITE_MINIATURA, sinal, false);
+      const extensao = await tipoReal(chegando);
+      if (extensao !== 'jpg' && extensao !== 'png' && extensao !== 'webp') return null;
+      return { tipo: extensao === 'jpg' ? 'image/jpeg' : `image/${extensao}`, base64: (await readFile(chegando)).toString('base64') };
+    } catch (erro) {
+      ctx.sinal.throwIfAborted();
+      if (erro instanceof FalhaDaFonte && erro.limite) proxima.set(c.fonte.id, agora() + 60_000);
+      // Sem miniatura, a IA julga pelo título.
+      return null;
+    } finally {
+      await rm(chegando, { force: true });
+    }
+  }
+
+  /** Quanto falta para a primeira fonte em pausa curta voltar. */
+  async function pausa(): Promise<number> {
+    const { chavePexels, desligadas } = await escolhas();
+    const usadas = [WIKIMEDIA, ...(chavePexels ? [PEXELS] : [])].filter((f) => !desligadas.includes(f.id));
+    const esperas = (await Promise.all(usadas.map((f) => rede.falta(f)))).filter((ms) => ms > 0 && ms <= PAUSA_QUE_SE_ESPERA);
+    return esperas.length ? Math.min(...esperas) : 0;
+  }
+
+  const busca: BuscaDeImagens = { nome: 'imagens reais (Wikimedia Commons, Pexels e Openverse)', deMentira: false, buscar, baixar, miniatura, pausa };
   /** Uma busca pequena, sem usar as respostas guardadas: elas esconderiam uma chave que parou de valer. */
   async function testar(id: string, sinal: AbortSignal): Promise<void> {
     const fonte = FONTES.find((f) => f.id === id);
@@ -280,7 +328,7 @@ export function imagensReais(pasta: string, opcoes: OpcoesDasImagens = {}) {
     const semGuardar: typeof rede = { ...rede, json: (f, url, hosts, o) => rede.json(f, url, hosts, { ...o, deNovo: true }) };
     await PERGUNTAR[fonte.id](semGuardar, { consulta: 'sea', tipo: 'foto', compartilhaIgual, portugues: false, chavePexels, sinal });
   }
-  return { ...busca, buscar, baixar, testar };
+  return { ...busca, buscar, baixar, miniatura, pausa, testar };
 }
 
 async function tipoReal(caminho: string): Promise<'jpg' | 'png' | 'webp' | 'mp4' | 'webm' | null> {

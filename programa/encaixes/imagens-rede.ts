@@ -75,7 +75,7 @@ export function criarRede({ pasta, buscador = fetch, agora = Date.now, pausa = 3
   }
 
   /** Segue redirecionamento à mão: cada endereço novo precisa estar na lista, então nunca cai na rede local. */
-  async function abrir(fonte: Fonte, endereco: string, hosts: readonly string[], sinal: AbortSignal, chave?: string): Promise<Response> {
+  async function abrir(fonte: Fonte, endereco: string, hosts: readonly string[], sinal: AbortSignal, chave?: string, anotarPausa = true): Promise<Response> {
     let url = endereco;
     for (let salto = 0; salto < 4; salto++) {
       const u = URL.parse(url);
@@ -95,7 +95,7 @@ export function criarRede({ pasta, buscador = fetch, agora = Date.now, pausa = 3
         await r.body?.cancel();
         const pedido = r.headers.get('retry-after') ?? '';
         const segundos = /^\d+$/.test(pedido) ? Number(pedido) : (Date.parse(pedido) - agora()) / 1000;
-        await mandarEsperar(fonte, Number.isFinite(segundos) ? segundos : 60);
+        if (anotarPausa) await mandarEsperar(fonte, Number.isFinite(segundos) ? segundos : 60);
         throw new FalhaDaFonte(`${fonte.nome} está no limite e pediu para esperar.`, true);
       }
       if (!r.ok) {
@@ -123,6 +123,14 @@ export function criarRede({ pasta, buscador = fetch, agora = Date.now, pausa = 3
 
   return {
     mandarEsperar,
+
+    /** Quanto falta, em ms, para poder pedir de novo a esta fonte. */
+    async falta(fonte: Fonte): Promise<number> {
+      const pedida = ((await lerEsperas())[fonte.id] ?? 0) - agora();
+      const vezes = (recentes.get(fonte.id) ?? []).filter((t) => t > agora() - 60_000);
+      const doMinuto = vezes.length >= fonte.porMinuto ? (vezes[0] as number) + 60_000 - agora() : 0;
+      return Math.max(0, pedida, doMinuto);
+    },
 
     /** Resposta JSON de uma busca, guardada por um dia. `conferir` recusa erro que não deve ser guardado. */
     async json(
@@ -167,11 +175,14 @@ export function criarRede({ pasta, buscador = fetch, agora = Date.now, pausa = 3
       });
     },
 
-    /** Grava o arquivo em `destino`, parando no limite de tamanho. */
-    async arquivo(fonte: Fonte, url: string, hosts: readonly string[], destino: string, limite: number, sinal: AbortSignal) {
+    /**
+     * Grava o arquivo em `destino`, parando no limite de tamanho.
+     * `anotarPausa: false` é para miniatura: uma recusa dela não pode parar as buscas.
+     */
+    async arquivo(fonte: Fonte, url: string, hosts: readonly string[], destino: string, limite: number, sinal: AbortSignal, anotarPausa = true) {
       return naVez(fonte, async () => {
         sinal.throwIfAborted();
-        const r = await abrir(fonte, url, hosts, sinal);
+        const r = await abrir(fonte, url, hosts, sinal, undefined, anotarPausa);
         const saida = await open(destino, 'w');
         try {
           for await (const p of pedacos(r, fonte, limite)) await saida.write(p);
