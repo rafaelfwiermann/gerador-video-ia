@@ -41,6 +41,13 @@ test('na própria imagem: escolhe, edita o texto, arrasta, desfaz e refaz', asyn
   await salvo('texto', async () => (await peca(0, 'titulo')).texto === 'A chuva nasce no mar');
   await ate(pagina, "!document.querySelector('.editor-na-imagem') && !document.querySelector('#barra-el').hidden", 'voltar ao normal');
 
+  // O texto novo ocupa outro lugar: mede só depois de a imagem com ele tomar o lugar da antiga.
+  await salvo('a imagem com o texto novo', async () => {
+    const vistas = pagina.frames().filter((f) => f.url().includes('/previa/'));
+    const textos = await Promise.all(vistas.map((f) => f.evaluate("document.getElementById('x-titulo')?.textContent").catch(() => null)));
+    return textos.length === 1 && textos[0] === 'A chuva nasce no mar';
+  });
+  await new Promise((ok) => setTimeout(ok, 300));
   const antes = await caixaDe(titulo);
   await pagina.mouse.move(antes.x + 30, antes.y + 20);
   await pagina.mouse.down();

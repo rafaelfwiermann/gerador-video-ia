@@ -277,10 +277,11 @@ export const mudarFormato = (formato) => fazer('ajustar_video', { formato }, { o
 
 /** Trocar a voz pede gravar as falas de novo; quem estava preso às palavras acompanha. */
 export async function trocarVoz(personagem, voz) {
+  const video = atual.id;
   const r = await fazer('mudar_personagem', { personagem, voz }, { onde: [`personagens > ${personagem} > voz`] });
   if (!r.ok) return;
   comDesfazer('Voz trocada. As falas estão sendo gravadas de novo.');
-  await gravarVozes();
+  await gravarVozesDe(video);
 }
 
 /** Som do computador. A duração é lida aqui, porque o programa só mede WAV. */
