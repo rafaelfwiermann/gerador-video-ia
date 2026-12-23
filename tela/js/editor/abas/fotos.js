@@ -110,8 +110,10 @@ export function abaFotos() {
   });
   campo.addEventListener('keydown', (e) => e.stopPropagation());
   if (existe('buscar_imagens')) {
-    nos.push(busca, info, grade);
+    nos.push(busca, info);
+    // Acima das fotos: embaixo, ele desceria quando elas chegam, e o clique cairia em uma foto.
     if (existe('ler_configuracoes')) nos.push(botao('bt-texto', `${ico('ajustes', 16)}Conectar mais fontes de fotos`, () => (location.hash = '#/configuracoes')));
+    nos.push(grade);
     mostrarAchadas();
     // O painel pode ser redesenhado enquanto a busca anda; ela é uma só.
     if (ed.sub.achadas === undefined) {
