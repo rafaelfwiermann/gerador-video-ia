@@ -73,7 +73,9 @@ export function problemas(video: Video): Problema[] {
       }
       for (const t of trocasDaCena(cena.animacao, elencoDaCena(video, cena))) {
         const { codigo, texto, resolver } = AVISO_DA_TROCA[t.oQue](t);
-        novo('olhar', codigo, `${texto} (${nome})`, resolver, { cena: cena.id, ...(t.peca ? { peca: t.peca } : {}) });
+        // O personagem é o mesmo no vídeo inteiro: um aviso basta.
+        if (t.oQue === 'personagem' && lista.some((p) => p.codigo === codigo && p.peca === t.peca)) continue;
+        novo('olhar', codigo, t.oQue === 'personagem' ? texto : `${texto} (${nome})`, resolver, { cena: cena.id, ...(t.peca ? { peca: t.peca } : {}) });
       }
       if (cena.animacao.codigo) {
         novo('olhar', 'codigo_ignorado', `A ${nome} foi feita com código, que o programa não usa mais. O desenho é montado pelas ações, câmera e lugar.`, 'Confira se a cena continua como você quer; mude as ações se precisar.', { cena: cena.id });

@@ -248,8 +248,10 @@ export function trocasDaCena(a: Pick<Animacao, 'lugar' | 'cenario' | 'acoes'>, e
   }
   const emCena = elenco.filter((p) => p.papel !== 'narrador' || a.acoes.some((x) => x.personagem === p.id));
   for (const p of emCena) {
-    const bicho = new RegExp(pessoas.naoSaoGente).exec(simples(`${p.nome}. ${p.aparencia}`))?.[0];
-    if (bicho) trocas.push({ oQue: 'personagem', pedido: p.nome, aparece: 'uma pessoa', peca: p.id });
+    // "Gaivota, menina de tranças" é apelido de gente.
+    const descrita = simples(p.aparencia);
+    const gente = Object.values(pessoas.tipos).some((x) => casa(x.palavras, descrita));
+    if (!gente && casa(pessoas.naoSaoGente, `${simples(p.nome)}. ${descrita}`)) trocas.push({ oQue: 'personagem', pedido: p.nome, aparece: 'uma pessoa', peca: p.id });
   }
   if (emCena.length > CABEM) trocas.push({ oQue: 'lotado', pedido: `${emCena.length} personagens`, aparece: `só os ${CABEM} primeiros` });
   return trocas;

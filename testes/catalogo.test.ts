@@ -105,6 +105,11 @@ test('o que o escritor escolhe na lista vira texto e volta a ser o mesmo item', 
   for (const lugar of nomesDe('lugares')) assert.deepEqual(lugarDoCatalogo(escreverLugar(lugar)), { nome: lugar, certo: true });
 });
 
+test('bicho com descrição de gente é apelido; sem ela, avisa', () => {
+  const avisa = (nome: string, descricao: string) => trocasDaCena({ lugar: '', cenario: '', acoes: [] }, [{ id: 'g', nome, papel: 'personagem', aparencia: descricao, roupa: '' }]).map((t) => t.oQue);
+  assert.deepEqual([avisa('Gaivota', 'menina de tranças'), avisa('Gaivota', ''), avisa('Rex', 'cachorro marrom')], [[], ['personagem'], ['personagem']]);
+});
+
 test('pedido que não existe: a cena é desenhada mesmo assim, e cada troca vira um aviso que não impede o MP4', async (t) => {
   const p = await programaDeTeste(t);
   const video = (await p.ia('criar_video', { titulo: 'Impossível', tipo: 'historia_animada' })).dados['video'] as string;

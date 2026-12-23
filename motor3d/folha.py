@@ -84,7 +84,7 @@ def principal():
     nomes = sys.argv[2:] or [*CATALOGO["acoes"], "lugares", "pessoas", "objetos", "boca"]
     for nome in nomes:
         if nome == "lugares":
-            for hora in ("tarde", "entardecer"):
+            for hora in ("manha", "tarde", "entardecer", "noite"):
                 for neve in (False, True):
                     fotos = [quadros(pedido([PESSOAS[0], PESSOAS[1]], [], lugar=x, neve=neve, hora=hora, clima="neve" if neve else "limpo"), [1.0])[0] for x in CATALOGO["lugares"]]
                     folha(fotos, list(CATALOGO["lugares"]), f"Lugares: {hora}{', com neve' if neve else ''}", pasta / f"lugares-{hora}{'-neve' if neve else ''}.jpg")

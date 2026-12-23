@@ -15,7 +15,7 @@ from lugares import LUGARES
 from objetos import ALTURA_DO_SINO, NA_MAO, baguete, bola_neve, corda, ondas, poeira, ponta_do_badalo, poste_do_sino, restos_da_bola, sineta, sino, torroes
 
 ESPACO, RAIO = 2.2, 1.55
-LUZ = dict(manha="lembranca", tarde="sol", entardecer="dusk", noite="night")
+LUZ = dict(manha="noon", tarde="sol", entardecer="dusk", noite="night")
 
 
 def em_ordem(elenco, acoes):
