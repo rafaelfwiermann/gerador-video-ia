@@ -55,6 +55,8 @@ async function gerarMp4(ctx: Contexto, video: Video): Promise<Pedida> {
     const pedido = { montagem, ...TAMANHOS[hoje.formato], quadros: linhaDoTempo(hoje).quadros, temSom: html.includes('<audio ') };
     const { arquivo } = await exportador.exportar(pedido, trabalho);
     trabalho.sinal.throwIfAborted();
+    // Gerar leva minutos, e a pessoa pode ter voltado atrás nesse tempo.
+    await conferirAprovacao(ctx, hoje);
     const nome = `exportados/${hoje.id}-v${hoje.versao}.mp4`;
     const destino = join(ctx.guarda.pasta(hoje.id), nome);
     await mkdir(dirname(destino), { recursive: true });
