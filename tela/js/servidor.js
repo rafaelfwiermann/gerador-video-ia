@@ -29,7 +29,7 @@ export const existe = (operacao) => operacoes.has(operacao);
 /** Endereço de um arquivo da prévia: a página do vídeo, uma foto ou uma voz. */
 export const naPrevia = (video, arquivo = 'index.html') => `${previa}${video}/${arquivo}`;
 
-/** nome: "video" (algo mudou), "trabalho" (a fila andou) ou "ligacao" (o programa caiu ou voltou). */
+/** nome: "video" (algo mudou), "trabalho" (a fila andou), "configuracoes" ou "ligacao" (o programa caiu ou voltou). */
 export function ouvir(nome, fazer) {
   const receber = (e) => fazer(e.detail);
   avisar.addEventListener(nome, receber);
@@ -51,6 +51,7 @@ export async function conectar() {
     fluxo.addEventListener(nome, (e) => avisar.dispatchEvent(new CustomEvent(nome, { detail: JSON.parse(e.data) })));
   repassar('video');
   repassar('trabalho');
+  repassar('configuracoes');
   const mudarLigacao = (agora) => {
     if (ligado === agora) return;
     ligado = agora;

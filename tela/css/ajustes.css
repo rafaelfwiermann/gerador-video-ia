@@ -1,0 +1,34 @@
+/* Configurações. Usa só as cores, letras e formas da tela aprovada. */
+.bt-ajustes { display: flex; align-items: center; gap: 7px; min-height: 38px; padding: 0 10px; border-radius: var(--r); color: var(--tx2); font-weight: 550; white-space: nowrap; }
+.bt-ajustes:hover { color: var(--tx); background: var(--alto); }
+.bt-ajustes.aqui { color: var(--tx); box-shadow: inset 0 -3px var(--lapis); border-radius: 0; }
+
+.aj { max-width: 920px; margin: 0 auto; padding: 24px 30px 60px; display: grid; gap: 6px; }
+.aj-topo { display: flex; align-items: center; gap: 12px; }
+#aj-tudo { display: grid; gap: 34px; margin-top: 18px; }
+.aj-secao { display: grid; gap: 10px; }
+.aj-secao > .dica { max-width: 68ch; }
+.aj-lista { display: grid; gap: 10px; }
+
+.aj-conexao { display: grid; gap: 8px; padding: 14px 16px; background: var(--placa); border-radius: var(--r); }
+.aj-cabeca { display: flex; justify-content: space-between; gap: 18px; align-items: flex-start; }
+.aj-cabeca p { color: var(--tx2); font-size: 14px; max-width: 62ch; }
+.aj-situacao { flex: none; font-size: 13.5px; font-weight: 650; padding: 3px 10px; border-radius: var(--r2); background: var(--visor); color: var(--tx2); }
+.aj-situacao.s-certo { color: var(--certo); }
+.aj-situacao.s-falta { color: var(--atencao); }
+.aj-situacao.s-erro { color: var(--tinta); background: var(--atencao); }
+.aj-mensagem { font-size: 14px; border-left: 3px solid var(--atencao); padding-left: 10px; }
+.aj-linha { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; font-size: 14px; min-height: 32px; }
+.aj-linha .marca-op { flex: 1; }
+.aj-chave { display: flex; gap: 8px; }
+.aj-chave input { flex: 1; background: var(--visor); border: 1px solid var(--borda); border-radius: var(--r); padding: 8px 10px; min-width: 0; }
+
+.aj-grade { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 28px; }
+.aj-secao > .escolha { grid-template-columns: 82px minmax(0, 360px); }
+.aj .vozes { grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); }
+
+.aj-programa summary { cursor: pointer; font-size: 18px; font-weight: 650; font-stretch: 92%; padding: 6px 0; }
+.aj-dentro { display: grid; gap: 14px; justify-items: start; margin-top: 8px; }
+.aj-dentro dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 24px; margin: 0; font-size: 14px; }
+.aj-dentro dt { color: var(--tx2); }
+.aj-dentro dd { margin: 0; overflow-wrap: anywhere; }

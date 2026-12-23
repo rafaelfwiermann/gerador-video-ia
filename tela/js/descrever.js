@@ -244,7 +244,8 @@ export function frase(mudanca, video, todas = []) {
     return verbo === 'Apagou' ? 'Apagou uma cena' : `${verbo} ${numero(id)}`;
   }
   if (descricao.startsWith('Criou a cena')) return 'Colocou uma cena nova';
-  if (/^(Alterou|Ajustou|Prendeu|Animou|Mudou|Aparou)/.test(descricao)) {
+  if (descricao.startsWith('Voltou ao ponto')) return 'Voltou a um ponto anterior';
+  if (/^(Alterou|Ajustou|Prendeu|Animou|Mudou|Aparou|Dividiu o som|Trilha|Corrigiu|Tirou|Salvou)/.test(descricao)) {
     const cenas = new Map();
     const geral = new Set();
     for (const o of mudanca.onde) {
