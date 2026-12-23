@@ -3,6 +3,7 @@
  * Moram fora do projeto e fora da pasta dos vídeos. As chaves ficam em arquivo próprio, sempre fechadas pelo cofre.
  */
 import { EventEmitter } from 'node:events';
+import { rename } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import * as z from 'zod';
@@ -42,7 +43,10 @@ export function pastaDosAjustes(ambiente: NodeJS.ProcessEnv = process.env): stri
   return GERADOR_AJUSTES || (LOCALAPPDATA ? join(LOCALAPPDATA, 'GeradorDeVideo') : join(homedir(), '.config', 'gerador-de-video'));
 }
 
+const copiaDe = (arquivo: string) => arquivo.replace(/\.json$/, '.copia.json');
+
 export class Ajustes {
+  readonly #avisos = new Set<string>();
   readonly eventos = new EventEmitter<{ mudou: [] }>();
   readonly podeGuardarChave: boolean;
   readonly #arquivo: string;
@@ -61,18 +65,51 @@ export class Ajustes {
     this.podeGuardarChave = cofre.disponivel;
   }
 
+  /** O que a pessoa precisa saber sobre arquivos que não abriram, desde que o programa ligou. */
+  get avisos(): string[] {
+    return [...this.#avisos];
+  }
+
+  /** Lê o arquivo; se ele estiver ilegível, vale a cópia. `estragado` diz que ele precisa ser guardado antes de gravar. */
+  async #abrir<T>(arquivo: string, forma: z.ZodType<T>, nome: string): Promise<{ valor: T | null; estragado: boolean }> {
+    const tentar = async (caminho: string) => {
+      const bruto = await lerJson(caminho).catch((erro: unknown) => {
+        // Só conteúdo ilegível cai na cópia; arquivo preso por outro programa é um erro passageiro.
+        if (erro instanceof SyntaxError) return undefined;
+        throw erro;
+      });
+      if (bruto === null) return { valor: null, estragado: false };
+      const lido = forma.safeParse(bruto);
+      return lido.success ? { valor: lido.data, estragado: false } : { valor: null, estragado: true };
+    };
+    const principal = await tentar(arquivo);
+    if (!principal.estragado) return principal;
+    const { valor } = await tentar(copiaDe(arquivo));
+    this.#avisos.add(valor ? `O arquivo de ${nome} estava estragado. Vale a cópia, com o que havia antes da falha.` : `O arquivo de ${nome} estava estragado, e não havia cópia boa. Confira tudo aqui de novo.`);
+    return { valor, estragado: true };
+  }
+
+  /** Com `estragado`, o arquivo que não abriu é guardado com outro nome antes. */
+  async #gravar(arquivo: string, valor: unknown, estragado: boolean): Promise<void> {
+    if (estragado) await rename(arquivo, arquivo.replace(/\.json$/, `.estragado-${Date.now()}.json`));
+    const texto = `${JSON.stringify(valor, null, 2)}\n`;
+    await gravarInteiro(arquivo, texto);
+    await gravarInteiro(copiaDe(arquivo), texto);
+  }
+
   async ler(): Promise<Guardado> {
-    return Guardado.safeParse(await lerJson(this.#arquivo).catch(() => null)).data ?? Guardado.parse({});
+    return (await this.#abrir(this.#arquivo, Guardado, 'preferências')).valor ?? Guardado.parse({});
   }
 
   mudar(fazer: (g: Guardado) => void): Promise<Guardado> {
     return this.#emOrdem(async () => {
-      const g = await this.ler();
+      const { valor, estragado } = await this.#abrir(this.#arquivo, Guardado, 'preferências');
+      const g = valor ?? Guardado.parse({});
       const antes = JSON.stringify(g);
       fazer(g);
       const depois = Guardado.parse(g);
       if (JSON.stringify(depois) === antes) return depois;
-      await gravarInteiro(this.#arquivo, `${JSON.stringify(depois, null, 2)}\n`);
+      await this.#gravar(this.#arquivo, depois, estragado);
       this.eventos.emit('mudou');
       return depois;
     });
@@ -81,7 +118,12 @@ export class Ajustes {
   /* ---------- chaves ---------- */
 
   async #chaves(): Promise<Chaves> {
-    return Chaves.safeParse(await lerJson(this.#arquivoDasChaves).catch(() => null)).data ?? {};
+    return (await this.#abrir(this.#arquivoDasChaves, Chaves, 'chaves')).valor ?? {};
+  }
+
+  async #trocarChaves(fazer: (todas: Chaves) => Chaves): Promise<void> {
+    // Chave apagada não pode ficar para trás: a cópia é regravada, e um arquivo de chaves estragado não é guardado.
+    await this.#gravar(this.#arquivoDasChaves, fazer(await this.#chaves()), false);
   }
 
   /** O que pode ser mostrado de cada chave guardada. */
@@ -115,9 +157,7 @@ export class Ajustes {
       const fechada = await this.#cofre.fechar(chave);
       // Só vale se abre: melhor recusar agora do que descobrir na hora de usar.
       if ((await this.#cofre.abrir(fechada)) !== chave) throw new Error('A proteção do Windows não devolveu a mesma chave.');
-      const todas = await this.#chaves();
-      todas[id] = { fechada, final: chave.slice(-4), quando: new Date().toISOString() };
-      await gravarInteiro(this.#arquivoDasChaves, `${JSON.stringify(todas, null, 2)}\n`);
+      await this.#trocarChaves((todas) => ({ ...todas, [id]: { fechada, final: chave.slice(-4), quando: new Date().toISOString() } }));
       this.#abertas.set(id, chave);
       this.eventos.emit('mudou');
     });
@@ -125,9 +165,8 @@ export class Ajustes {
 
   apagarChave(id: string): Promise<void> {
     return this.#emOrdem(async () => {
-      const { [id]: _, ...resto } = await this.#chaves();
       this.#abertas.delete(id);
-      await gravarInteiro(this.#arquivoDasChaves, `${JSON.stringify(resto, null, 2)}\n`);
+      await this.#trocarChaves(({ [id]: _, ...resto }) => resto);
       this.eventos.emit('mudou');
     });
   }

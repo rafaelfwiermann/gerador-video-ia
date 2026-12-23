@@ -25,6 +25,7 @@ export class Previa extends EventTarget {
   #laco = 0;
   #antiga = null;
   #tocando = false;
+  #trocando = false;
   #ouvirMensagem;
 
   constructor(caixa) {
@@ -62,6 +63,7 @@ export class Previa extends EventTarget {
   /** Mostra o vídeo nesta versão. `guardarAntiga`: não joga fora a que sai, para "Ver como era". */
   async mostrar(video, versao, { guardarAntiga = false } = {}) {
     const vez = ++this.#vez;
+    this.#trocando = true;
     if (video !== this.#video) this.#tempo = 0;
     this.#video = video;
     const nova = el('hyperframes-player', 'atras');
@@ -81,7 +83,11 @@ export class Previa extends EventTarget {
     if (vez !== this.#vez) return void nova.remove();
     const velha = this.#frente;
     const tocava = this.#tocando;
-    this.#tempo = tocava ? velha.currentTime : onde;
+    // A pessoa pode ter ido para outro ponto enquanto a nova se preparava: vale para onde ela foi.
+    const agora = Math.min(tocava ? velha.currentTime : this.#tempo, Math.max(0, nova.duration - 0.04));
+    if (agora !== onde) nova.seek(agora);
+    this.#tempo = agora;
+    this.#trocando = false;
     velha?.pause();
     this.#frente = nova;
     for (const fim of ['ended', 'playbackerror']) nova.addEventListener(fim, () => nova === this.#frente && this.parar());
@@ -147,8 +153,10 @@ export class Previa extends EventTarget {
     else this.tocar();
   }
   ir(instante) {
-    this.#tempo = Math.max(0, Math.min(instante, Math.max(0, this.duracao - 0.04)));
-    this.#frente?.seek(this.#tempo);
+    const fim = Math.max(0, this.duracao - 0.04);
+    // Durante a troca, o ponto pode estar além do fim da versão antiga: uma cena nova no final, por exemplo.
+    this.#tempo = Math.max(0, this.#trocando ? instante : Math.min(instante, fim));
+    this.#frente?.seek(Math.min(this.#tempo, fim));
     this.#avisar();
   }
   #avisar() {

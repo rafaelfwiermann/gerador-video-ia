@@ -6,7 +6,7 @@ import { lerMontado } from './montado.js';
 import { ouvir, pedir } from './servidor.js';
 
 const avisar = new EventTarget();
-/** eventos: "mudou" ({ antes, agora, novas }) e "salvando" (true ou false) */
+/** eventos: "mudou" ({ antes, agora, novas }), "trabalho" (o trabalho que andou) e "salvando" (true ou false) */
 export function aoMudar(nome, fazer) {
   const receber = (e) => fazer(e.detail);
   avisar.addEventListener(nome, receber);
@@ -18,6 +18,17 @@ const soltar = (nome, detail) => avisar.dispatchEvent(new CustomEvent(nome, { de
 export let atual = null;
 let pedidoAberto = 0;
 let lendo = null;
+
+/**
+ * O último aviso de cada trabalho. Uma leitura demora; se um trabalho termina no meio dela, a lista lida ainda diz
+ * "fazendo", e a tela ficaria presa em "gravando". Trabalho terminado não volta a andar, então o fim sempre vale.
+ */
+const avisados = new Map();
+const acabou = (t) => t !== undefined && !['esperando', 'fazendo'].includes(t.estado);
+function comAvisos(id, lidos) {
+  const novos = [...avisados.values()].filter((t) => t.video === id && !lidos.some((x) => x.id === t.id));
+  return [...lidos.map((t) => (acabou(avisados.get(t.id)) ? avisados.get(t.id) : t)), ...novos];
+}
 
 async function ler(id) {
   // As leituras são separadas; se o vídeo mudar no meio, as versões não batem e lê de novo.
@@ -42,7 +53,7 @@ async function ler(id) {
         linha: linha.dados,
         historico: historico.dados,
         proximo: video.proximo,
-        trabalhos: trabalhos.ok ? trabalhos.dados.trabalhos : [],
+        trabalhos: comAvisos(id, trabalhos.ok ? trabalhos.dados.trabalhos : []),
         montado,
       },
     };
@@ -86,6 +97,16 @@ async function alcancar(id, versao) {
   for (let vez = 0; vez < 3 && atual?.id === id && atual.versao < versao; vez++) await atualizar();
 }
 ouvir('video', ({ video, versao }) => alcancar(video, versao));
+/** O andamento da fila não muda o vídeo: só atualiza a lista de trabalhos. */
+ouvir('trabalho', (t) => {
+  if (t.tipo === 'quadros' || t.tipo === 'imagem') return;
+  avisados.set(t.id, t);
+  if (avisados.size > 200) avisados.delete(avisados.keys().next().value);
+  if (!atual || atual.id !== t.video) return;
+  const outros = atual.trabalhos.filter((x) => x.id !== t.id);
+  atual.trabalhos = [...outros, t];
+  soltar('trabalho', t);
+});
 ouvir('ligacao', (ligado) => {
   if (ligado) void atualizar();
 });
@@ -94,6 +115,9 @@ ouvir('ligacao', (ligado) => {
 
 let fila = Promise.resolve();
 let naFila = 0;
+
+/** Espera as mudanças já pedidas terminarem. Um Ctrl+Z rápido precisa saber qual foi a última. */
+export const terminarFila = () => fila;
 
 const encosta = (a, b) => a === b || a.startsWith(`${b} > `) || b.startsWith(`${a} > `);
 
