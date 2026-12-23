@@ -2,10 +2,10 @@ import assert from 'node:assert/strict';
 import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { ErroDoPedido } from '../programa/erros.ts';
+import type { ErroDoPedido } from '../programa/erros.ts';
 import type { Autor, Guarda } from '../programa/guarda/guarda.ts';
 import type { Cena, Video } from '../programa/modelo/esquema.ts';
-import { gravar, guardaTemporaria, videoDoSino } from './apoio.ts';
+import { gravar, guardaTemporaria, recusa, videoDoSino } from './apoio.ts';
 
 const cena = (v: Video, n = 0): Cena => v.cenas[n] ?? assert.fail(`sem cena ${n}`);
 const fala = (v: Video, n = 0) => cena(v, n).falas[0] ?? assert.fail();
@@ -15,13 +15,6 @@ const texto = (v: Video, n: number) => {
 };
 const mudar = (g: Guarda, v: Video, autor: Autor, descricao: string, fazer: (v: Video) => void) =>
   g.alterar(v.id, { versaoLida: v.versao, autor, descricao }, fazer);
-const erro = (codigo: string, trecho?: RegExp) => (e: unknown) => {
-  assert.ok(e instanceof ErroDoPedido, String(e));
-  assert.equal(e.codigo, codigo);
-  assert.ok(e.proximo.length > 5);
-  if (trecho) assert.match(e.message, trecho);
-  return true;
-};
 
 test('desfaz só a mudança da IA e mantém a da pessoa, no mesmo arquivo e na mesma cena', async (t) => {
   const g = await guardaTemporaria(t);
@@ -46,7 +39,7 @@ test('conflito: avisa quem mexeu, não muda nada, e o resto só sai se a pessoa 
   });
   const v3 = await mudar(g, v2, 'pessoa', 'Meu título', (v) => (texto(v, 0).texto = 'Meu'));
   const pedido = { versaoLida: v3.versao, autor: 'ia' } as const;
-  await assert.rejects(g.desfazer(v1.id, 2, pedido), erro('conflito', /mudança 3, pessoa: Meu título/));
+  await assert.rejects(g.desfazer(v1.id, 2, pedido), recusa('conflito', /mudança 3, pessoa: Meu título/));
   assert.equal((await g.ler(v1.id)).versao, 3);
   const { video, avisos } = await g.desfazer(v1.id, 2, pedido, 'manter_posteriores');
   assert.equal(texto(video, 0).texto, 'Meu');
@@ -80,7 +73,7 @@ test('não apaga a cena da IA se a pessoa já trabalhou nela; voz gravada não c
   await mudar(g, v1, 'ia', 'Criou a cena', (v) => v.cenas.push(cena(pronta)));
   const v3 = await g.guardarProducao(v1.id, 'Gravou a voz', (v) => gravar(v, 'f1', 0.4));
   const v4 = await mudar(g, v3, 'pessoa', 'Mudou a frase', (v) => (texto(v, 1).texto = 'Minha'));
-  await assert.rejects(g.desfazer(v1.id, 2, { versaoLida: 4, autor: 'ia' }), erro('conflito', /alterada depois/));
+  await assert.rejects(g.desfazer(v1.id, 2, { versaoLida: 4, autor: 'ia' }), recusa('conflito', /alterada depois/));
   const v5 = (await g.desfazer(v1.id, v4.versao, { versaoLida: 4, autor: 'pessoa' })).video;
   const { video } = await g.desfazer(v1.id, 2, { versaoLida: v5.versao, autor: 'ia' });
   assert.equal(video.cenas.length, 0);
@@ -113,10 +106,10 @@ test('desfazer o desfazer refaz; a mesma mudança não se desfaz duas vezes', as
   const v1 = await g.criar(videoDoSino(), 'ia');
   await mudar(g, v1, 'ia', 'Título', (v) => (v.titulo = 'Novo'));
   await g.desfazer(v1.id, 2, { versaoLida: 2, autor: 'pessoa' });
-  await assert.rejects(g.desfazer(v1.id, 2, { versaoLida: 3, autor: 'pessoa' }), erro('invalido', /já foi desfeita/));
+  await assert.rejects(g.desfazer(v1.id, 2, { versaoLida: 3, autor: 'pessoa' }), recusa('invalido', /já foi desfeita/));
   assert.equal((await g.desfazer(v1.id, 3, { versaoLida: 3, autor: 'pessoa' })).video.titulo, 'Novo');
   assert.equal((await g.desfazer(v1.id, 2, { versaoLida: 4, autor: 'pessoa' })).video.titulo, 'O sino');
-  await assert.rejects(g.desfazer(v1.id, 1, { versaoLida: 5, autor: 'pessoa' }), erro('invalido'));
+  await assert.rejects(g.desfazer(v1.id, 1, { versaoLida: 5, autor: 'pessoa' }), recusa('invalido'));
 });
 
 test('versão velha é recusada e diz o que mudou', async (t) => {
@@ -125,11 +118,11 @@ test('versão velha é recusada e diz o que mudou', async (t) => {
   await mudar(g, v1, 'pessoa', 'Meu título', (v) => (v.titulo = 'Da pessoa'));
   const velho = mudar(g, v1, 'ia', 'Título da IA', (v) => (v.titulo = 'Da IA'));
   await assert.rejects(velho, (e: unknown) => {
-    erro('versao_velha')(e);
+    recusa('versao_velha')(e);
     assert.deepEqual((e as ErroDoPedido).dados['mudancas'], [{ versao: 2, autor: 'pessoa', descricao: 'Meu título' }]);
     return true;
   });
-  await assert.rejects(g.desfazer(v1.id, 2, { versaoLida: 1, autor: 'ia' }), erro('versao_velha'));
+  await assert.rejects(g.desfazer(v1.id, 2, { versaoLida: 1, autor: 'ia' }), recusa('versao_velha'));
   assert.equal((await g.ler(v1.id)).titulo, 'Da pessoa');
 });
 
@@ -157,8 +150,8 @@ test('histórico guarda autor e ordem em disco; mudança pela metade é ignorada
 test('mudança recusada não deixa rastro', async (t) => {
   const g = await guardaTemporaria(t);
   const v1 = await g.criar(videoDoSino(), 'ia');
-  await assert.rejects(mudar(g, v1, 'ia', 'Errada', (v) => (fala(v).personagem = 'ninguem')), erro('invalido', /ninguem/));
+  await assert.rejects(mudar(g, v1, 'ia', 'Errada', (v) => (fala(v).personagem = 'ninguem')), recusa('invalido', /ninguem/));
   assert.deepEqual(await g.ler(v1.id), v1);
   await assert.rejects(g.guardarProducao(v1.id, 'x', (v) => (v.titulo = 'Invadiu')), /além da própria produção/);
-  await assert.rejects(g.ler('../fora'), erro('nao_encontrado'));
+  await assert.rejects(g.ler('../fora'), recusa('nao_encontrado'));
 });

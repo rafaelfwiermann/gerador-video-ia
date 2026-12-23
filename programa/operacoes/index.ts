@@ -1,0 +1,30 @@
+/**
+ * O catálogo: tudo o que se pode fazer com um vídeo. A tela e a IA usam exatamente esta lista,
+ * pela mesma porta (`executar`). Operação nova se escreve aqui dentro e aparece nos dois lados.
+ */
+import * as z from 'zod';
+import { ErroDoPedido } from '../erros.ts';
+import { operacoesDeLeitura } from './ler.ts';
+import { operacoesDeMudanca } from './mudar.ts';
+import { operacoesDeProducao } from './produzir.ts';
+import type { Contexto, Operacao, Resposta } from './tipos.ts';
+
+export const OPERACOES: readonly Operacao[] = [...operacoesDeLeitura, ...operacoesDeMudanca, ...operacoesDeProducao];
+
+const porNome = new Map(OPERACOES.map((o) => [o.nome, o]));
+
+export const operacoesPara = (autor: Contexto['autor']): Operacao[] =>
+  OPERACOES.filter((o) => o.quem === 'todos' || o.quem === autor);
+
+export async function executar(ctx: Contexto, nome: string, bruto: unknown): Promise<Resposta> {
+  const o = porNome.get(nome);
+  if (!o) throw new ErroDoPedido('nao_encontrado', `Não existe a operação "${nome}".`, `Operações: ${operacoesPara(ctx.autor).map((x) => x.nome).join(', ')}.`);
+  if (o.quem !== 'todos' && o.quem !== ctx.autor) {
+    throw new ErroDoPedido('nao_permitido', `"${nome}" só pode ser feito pela pessoa, na tela.`, 'Peça à pessoa para fazer isso na tela.');
+  }
+  const lido = o.entrada.safeParse(bruto ?? {});
+  if (!lido.success) {
+    throw new ErroDoPedido('invalido', z.prettifyError(lido.error), 'Corrija os campos acima e envie de novo. Nada foi salvo.');
+  }
+  return o.fazer(ctx, lido.data as never);
+}

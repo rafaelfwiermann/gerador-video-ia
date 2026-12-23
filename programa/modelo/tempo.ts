@@ -95,5 +95,8 @@ export function linhaDoTempo(video: Video): LinhaDoTempo {
   };
 }
 
+/** A cena sozinha, contada a partir do zero: não muda quando ela troca de lugar no vídeo. */
+export const tempoDaCena = (video: Video, cena: Cena): CenaNoTempo => montarCena(video, cena, 0);
+
 export const instanteDe = (cena: CenaNoTempo, id: string, campo: 'entra' | 'sai' = 'entra'): number | null =>
   cena.pecas.find((p) => p.id === id && p.campo === campo)?.instante ?? null;

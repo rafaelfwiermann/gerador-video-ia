@@ -1,0 +1,97 @@
+/**
+ * Encaixes: o lugar onde as peças pesadas se ligam ao programa.
+ * Para ligar uma peça real, escreva um objeto com um destes formatos e troque em encaixes/index.ts.
+ * Regras para todas: gravar só em `ctx.pasta`, parar quando `ctx.sinal` avisar e não falar com a internet
+ * (a busca de imagens é a única exceção).
+ */
+import type { CenaAnimada, Formato, Licenca, Palavra, Personagem } from '../modelo/esquema.ts';
+
+export interface ContextoDoTrabalho {
+  /** Pasta provisória, só deste trabalho. É apagada no fim. */
+  pasta: string;
+  sinal: AbortSignal;
+  /** fracao de 0 a 1 */
+  progresso: (fracao: number, texto: string) => void;
+}
+
+interface Peca {
+  nome: string;
+  /** Peça de teste. O resultado dela nunca entra em um MP4 final. */
+  deMentira: boolean;
+}
+
+export interface Voz {
+  id: string;
+  nome: string;
+  jeito: string;
+}
+
+export interface MotorDeVoz extends Peca {
+  vozes(): Promise<Voz[]>;
+  /** Grava uma fala. Devolve o caminho de um WAV dentro de ctx.pasta. */
+  gravar(
+    pedido: { texto: string; jeito: string; voz: string; velocidade: number },
+    ctx: ContextoDoTrabalho,
+  ): Promise<{ arquivo: string }>;
+}
+
+export interface MedidorDePalavras extends Peca {
+  /**
+   * Mede no áudio final o instante de cada palavra, em segundos desde o começo do arquivo.
+   * Devolve exatamente as palavras de `palavras`, na mesma ordem.
+   */
+  medir(
+    pedido: { arquivo: string; texto: string; palavras: string[]; duracao: number },
+    ctx: ContextoDoTrabalho,
+  ): Promise<Palavra[]>;
+}
+
+export interface ImagemAchada {
+  /** Identificação na fonte; volta igual em `baixar`. */
+  ref: string;
+  titulo: string;
+  largura: number;
+  altura: number;
+  miniatura: string | null;
+  licenca: Licenca;
+}
+
+export interface BuscaDeImagens extends Peca {
+  buscar(pedido: { texto: string; quantos: number }, sinal: AbortSignal): Promise<ImagemAchada[]>;
+  baixar(imagem: ImagemAchada, ctx: ContextoDoTrabalho): Promise<{ arquivo: string }>;
+}
+
+/** Tudo que o motor 3D precisa. Os instantes são segundos desde o começo da cena, já calculados a partir da voz. */
+export interface PedidoDeAnimacao {
+  formato: Formato;
+  largura: number;
+  altura: number;
+  quadrosPorSegundo: number;
+  quadros: number;
+  duracao: number;
+  cenario: string;
+  /** Código da cena para o motor, se houver. É código: rode isolado, sem rede e só com ctx.pasta. */
+  codigo: string | null;
+  personagens: Pick<Personagem, 'id' | 'nome' | 'aparencia'>[];
+  falas: { id: string; personagem: string; texto: string; inicio: number; fim: number; palavras: Palavra[] }[];
+  acoes: (Omit<CenaAnimada['animacao']['acoes'][number], 'entra' | 'sai'> & { entra: number; sai: number | null })[];
+  camera: (Omit<CenaAnimada['animacao']['camera'][number], 'entra'> & { entra: number })[];
+}
+
+export interface Motor3D extends Peca {
+  /** Devolve um bloco de vídeo sem voz, música ou legenda, com exatamente `quadros` quadros. */
+  animar(pedido: PedidoDeAnimacao, ctx: ContextoDoTrabalho): Promise<{ arquivo: string; duracao: number }>;
+}
+
+export interface Exportador extends Peca {
+  /** Gera o MP4 final a partir da pasta do vídeo. Só é chamado com a aprovação da pessoa registrada. */
+  exportar(pedido: { pastaDoVideo: string; html: string }, ctx: ContextoDoTrabalho): Promise<{ arquivo: string }>;
+}
+
+export interface Encaixes {
+  voz: MotorDeVoz;
+  palavras: MedidorDePalavras;
+  imagens: BuscaDeImagens;
+  motor3d: Motor3D;
+  exportador: Exportador | null;
+}

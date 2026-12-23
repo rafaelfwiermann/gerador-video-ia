@@ -5,6 +5,7 @@
   "rules": {
     "eqeqeq": ["error", "always", { "null": "ignore" }],
     "no-shadow": "off",
+    "no-unused-vars": ["error", { "argsIgnorePattern": "^_", "varsIgnorePattern": "^_", "ignoreRestSiblings": true }],
     "no-await-in-loop": "off",
     "no-console": "off",
     "unicorn/consistent-function-scoping": "off",
