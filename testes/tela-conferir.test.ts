@@ -99,8 +99,7 @@ test('a IA muda o vídeo depois da aprovação: a aprovação cai e pede para ve
   const { pagina, erros, dica, aprovado, ia, guarda, video } = x;
   await conferirTudo(x);
   await clicarEm(pagina, '.conf-fim .marca-op');
-  await ate(pagina, "document.querySelector('.conf-fim input').checked", 'aprovar');
-  await dica('ainda não está ligado');
+  await dica('Aprovado. Gerar o arquivo MP4 ainda não está ligado');
   assert.ok(await aprovado());
   await ia('alterar_cena', { video, versaoLida: (await guarda.ler(video)).versao, cena: 'um', ajustes: [{ id: 't-um', texto: 'Outro texto' }] });
   await dica('Falta assistir inteiro');
