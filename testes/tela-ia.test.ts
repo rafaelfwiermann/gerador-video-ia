@@ -75,6 +75,23 @@ test('a IA muda outra coisa enquanto a pessoa digita: nada se perde e ninguém �
   assert.deepEqual(erros, []);
 });
 
+test('a duração de outra cena muda: o que a pessoa escolheu continua escolhido, e a imagem fica nele', async (t) => {
+  const { pagina, erros, ia, guarda, video } = await abrirChuva(t);
+  await clicarEm(pagina, '.tc[data-id=caminho]');
+  await ate(pagina, "document.querySelector('.area[data-id=assunto]')", 'ir para a cena 2');
+  await clicarEm(pagina, '.area[data-id=assunto]');
+  const escolhido = "document.querySelector('#lado .pa-tit')?.textContent === 'Texto' && document.querySelector('.area.on')?.dataset.id === 'assunto'";
+  await ate(pagina, escolhido, 'escolher o texto');
+  // A cena 1 cresce: no mesmo segundo de antes agora está ela.
+  await ia('alterar_cena', { video, versaoLida: (await guarda.ler(video)).versao, cena: 'mar-aberto', campos: { duracaoMinima: 14 } });
+  await ate(pagina, "document.querySelector('.tc[data-id=mar-aberto] .t-info').textContent.includes('14,0')", 'a cena 1 crescer');
+  await ate(pagina, "document.querySelectorAll('hyperframes-player.atras').length === 1", 'a prévia trocar');
+  await new Promise((ok) => setTimeout(ok, 500));
+  assert.equal(await pagina.evaluate(escolhido), true, 'o texto continua escolhido');
+  assert.equal(await pagina.evaluate("document.querySelector('.tc.vista').dataset.id"), 'caminho');
+  assert.deepEqual(erros, []);
+});
+
 test('a IA muda o mesmo texto que a pessoa está escrevendo: ela vê os dois e escolhe', async (t) => {
   const { pagina, erros, iaMuda, fala } = await abrirChuva(t);
   const brigar = async (novo: string, daIa: string) => {

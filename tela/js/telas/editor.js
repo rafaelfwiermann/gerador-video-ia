@@ -142,6 +142,9 @@ export async function telaEditor(lugar, id) {
       conferirCampos();
       painel(lado);
       void mostrar({ guardarAntiga: daIa.length > 0 }).then(() => daIa.length && ed.previa && painel(lado));
+      // Outra cena cresceu ou encolheu: no mesmo segundo agora há outra cena. A agulha segue a que a pessoa escolheu.
+      const escolhida = ed.sel && !ed.previa.tocando && cenaNoTempo(ed.sel.cena);
+      if (escolhida && cenaEm(ed.previa.tempo)?.cena.id !== escolhida.id) ed.previa.ir(instanteBom(escolhida));
       if (daIa.length) {
         caixa.classList.remove('mudou');
         void caixa.offsetWidth;
