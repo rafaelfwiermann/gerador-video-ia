@@ -83,14 +83,16 @@ export function problemas(video: Video): Problema[] {
   ]);
   for (const m of video.midias.filter((x) => usadas.has(x.id))) {
     if (m.licenca.uso === 'desconhecido') {
-      novo('arrumar', 'sem_licenca', `"${m.nome}" está sem licença conhecida.`, 'Descubra a licença ou troque o arquivo.', { peca: m.id });
+      novo('arrumar', 'sem_licenca', `"${m.nome}" está sem licença conhecida.`, 'Escreva a licença certa com corrigir_licenca, troque o arquivo ou use tirar_midia.', { peca: m.id });
     }
     if (m.licenca.uso === 'com_credito') {
       novo('olhar', 'pede_credito', `"${m.nome}" pede crédito a ${m.licenca.autor}.`, 'O crédito precisa ir na descrição do vídeo.', { peca: m.id });
     }
   }
   const { narracao, musica } = video.mixagem;
-  if (falas(video).length && (narracao.mudo || narracao.volume === 0)) {
+  const calado = (t: { volume: number; mudo: boolean }) => t.mudo || t.volume === 0;
+  const narra = video.personagens.filter((p) => p.papel === 'narrador' && falas(video).some(({ fala }) => fala.personagem === p.id));
+  if (falas(video).length && (calado(narracao) || narra.some(calado))) {
     novo('olhar', 'narracao_muda', 'A narração está sem som.', 'Ligue a narração em ajustar_video.');
   }
   if (video.musica.midia && !musica.mudo && musica.volume * video.musica.volume > 0.62 * Math.max(narracao.volume, 0.05)) {

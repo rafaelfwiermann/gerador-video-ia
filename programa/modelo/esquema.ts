@@ -60,7 +60,12 @@ export const Personagem = z.strictObject({
   nome: z.string().min(1).max(80),
   papel: z.enum(['narrador', 'personagem']),
   voz: z.strictObject({ id: z.string().min(1).max(80), velocidade: z.number().min(0.5).max(2).default(1) }),
-  aparencia: z.string().max(1000).default(''),
+  aparencia: z.string().max(1000).default('').describe('o que não couber em roupa, cor e jeito'),
+  roupa: z.string().max(300).default(''),
+  cor: Cor.nullable().default(null).describe('cor principal da roupa'),
+  jeito: z.string().max(200).default('').describe('por exemplo: atrapalhado e teimoso'),
+  volume: Volume.default(1),
+  mudo: z.boolean().default(false),
 });
 
 export const Palavra = z.strictObject({ texto: z.string(), inicio: z.number().min(0), fim: z.number().min(0) });
@@ -160,6 +165,9 @@ export const Som = z.strictObject({
   midia: Id,
   entra: NoComeco,
   volume: Volume.default(1),
+  corte: z.number().min(0).max(36000).default(0).describe('de que ponto do arquivo o som começa, em segundos'),
+  duracao: z.number().min(0.05).max(3600).nullable().default(null).describe('quantos segundos tocam; null vai até o fim do arquivo'),
+  atraso: z.number().min(0).max(600).default(0).describe('segundos depois da palavra; o programa preenche ao dividir um som'),
 });
 
 /* ---------- cenas ---------- */
@@ -181,12 +189,13 @@ export const Acao = z.strictObject({
   personagem: Id.nullable().default(null),
   acao: z.string().trim().min(1).max(200).describe('por exemplo: acena, toca o sino, olha para a montanha'),
   detalhe: z.string().max(1000).default(''),
+  expressao: z.string().max(60).default('').describe('cara do personagem: alegre, triste, surpreso, com medo...'),
   entra: NoComeco,
   sai: Ancora.nullable().default(null),
 });
 export const Tomada = z.strictObject({
   id: Id,
-  plano: z.enum(['geral', 'medio', 'perto', 'detalhe']),
+  plano: z.enum(['geral', 'medio', 'perto', 'detalhe', 'de_baixo']),
   movimento: z.enum(['parada', 'aproxima', 'afasta', 'acompanha', 'gira']).default('parada'),
   alvo: z.string().max(200).default(''),
   entra: NoComeco,
@@ -201,7 +210,10 @@ export const Bloco = z.strictObject({
   deMentira: z.boolean(),
 });
 export const Animacao = z.strictObject({
-  cenario: z.string().max(3000).default(''),
+  lugar: z.string().max(200).default('').describe('por exemplo: praça do coreto'),
+  hora: z.enum(['manha', 'tarde', 'noite']).nullable().default(null),
+  clima: z.enum(['limpo', 'neve', 'vento', 'chuva']).nullable().default(null),
+  cenario: z.string().max(3000).default('').describe('o resto da descrição do lugar'),
   acoes: z.array(Acao).max(100).default([]),
   camera: z.array(Tomada).max(60).default([]),
   codigo: z.string().max(200_000).nullable().default(null).describe('cena escrita para o motor 3D, se houver'),
