@@ -3,10 +3,11 @@ import { CONSERTOS, letraPequena, musicaAlta, type OndeEsta } from './consertos.
 import type { Guarda } from './guarda/guarda.ts';
 import { caminhoSeguro } from './guarda/caminhos.ts';
 import { impressaoDoArquivo } from './guarda/midias.ts';
+import { trocasDaCena, type Troca } from './modelo/catalogo.ts';
 import type { Video } from './modelo/esquema.ts';
 import { gravacaoVale, impressao } from './modelo/impressao.ts';
 import { falas, midiasUsadas, semFoto } from './modelo/percorrer.ts';
-import { blocoVale } from './modelo/producao.ts';
+import { blocoVale, elencoDaCena } from './modelo/producao.ts';
 import { linhaDoTempo } from './modelo/tempo.ts';
 
 export interface Problema {
@@ -25,6 +26,17 @@ export interface Problema {
   /** A pessoa viu e deixou como está. */
   aceito: boolean;
 }
+
+const TROCAR = 'Troque por algo que o desenho sabe mostrar (a lista está em opcoes), ou deixe assim.';
+/** O desenho nunca para por causa de um pedido que ele não conhece: faz o mais parecido e conta. */
+const AVISO_DA_TROCA: Record<Troca['oQue'], (t: Troca) => { codigo: string; texto: string; resolver: string }> = {
+  acao: (t) => ({ codigo: 'acao_parecida', texto: `O desenho não sabe mostrar "${t.pedido}". No lugar: ${t.aparece}.`, resolver: TROCAR }),
+  objeto: (t) => ({ codigo: 'objeto_parecido', texto: `O desenho não tem o objeto de "${t.pedido}". Na mão vai aparecer: ${t.aparece}.`, resolver: TROCAR }),
+  lugar: (t) => ({ codigo: 'lugar_parecido', texto: `O desenho não tem o lugar "${t.pedido.slice(0, 80)}". No lugar: ${t.aparece}.`, resolver: TROCAR }),
+  personagem: (t) => ({ codigo: 'personagem_parecido', texto: `O desenho só tem pessoas. "${t.pedido}" vai aparecer como ${t.aparece}.`, resolver: 'Mude a descrição do personagem, ou deixe assim.' }),
+  ninguem: (t) => ({ codigo: 'acao_sem_personagem', texto: `Ninguém faz "${t.pedido}", então isso não aparece.`, resolver: 'Escolha quem faz a ação, ou tire a ação.' }),
+  lotado: (t) => ({ codigo: 'cena_lotada', texto: `São ${t.pedido} na cena; aparecem ${t.aparece}.`, resolver: 'Divida a cena em duas.' }),
+};
 
 export function problemas(video: Video): Problema[] {
   const lista: Problema[] = [];
@@ -58,6 +70,12 @@ export function problemas(video: Video): Problema[] {
         novo('arrumar', 'sem_animacao', `${texto} (${nome}).`, 'Use gerar com oQue "animacoes", depois das vozes.', { cena: cena.id });
       } else if (bloco?.deMentira) {
         novo('arrumar', 'animacao_de_teste', `A animação da ${nome} é a de teste.`, 'Ligue o motor 3D real e gere de novo.', { cena: cena.id });
+      }
+      for (const t of trocasDaCena(cena.animacao, elencoDaCena(video, cena))) {
+        const { codigo, texto, resolver } = AVISO_DA_TROCA[t.oQue](t);
+        // O personagem é o mesmo no vídeo inteiro: um aviso basta.
+        if (t.oQue === 'personagem' && lista.some((p) => p.codigo === codigo && p.peca === t.peca)) continue;
+        novo('olhar', codigo, t.oQue === 'personagem' ? texto : `${texto} (${nome})`, resolver, { cena: cena.id, ...(t.peca ? { peca: t.peca } : {}) });
       }
       if (cena.animacao.codigo) {
         novo('olhar', 'codigo_ignorado', `A ${nome} foi feita com código, que o programa não usa mais. O desenho é montado pelas ações, câmera e lugar.`, 'Confira se a cena continua como você quer; mude as ações se precisar.', { cena: cena.id });

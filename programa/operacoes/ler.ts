@@ -1,6 +1,7 @@
 import * as z from 'zod';
 import { aprovacoes } from '../guarda/aprovacao.ts';
 import { botoes } from '../guarda/guarda.ts';
+import { itens } from '../modelo/catalogo.ts';
 import { linhaDoTempo } from '../modelo/tempo.ts';
 import { arquivosTrocados, problemas } from '../verificacao.ts';
 import { acharCena, cenaParaLer, DoVideo, proximoPasso, respostaDoVideo } from './comum.ts';
@@ -39,7 +40,7 @@ export const operacoesDeLeitura = [
     ...leitura,
     nome: 'opcoes',
     titulo: 'O que dá para usar',
-    descricao: 'Mostra as vozes, os estilos, os formatos e quais peças ainda são de teste.',
+    descricao: 'Mostra as vozes, os estilos, os formatos, quais peças ainda são de teste e o que a história animada sabe desenhar: ações, objetos e lugares. Fora dessa lista, o desenho usa o mais parecido e avisa em verificar.',
     entrada: z.strictObject({}),
     async fazer({ encaixes }) {
       const peca = (p: { nome: string; deMentira: boolean } | null) => (p ? { nome: p.nome, deTeste: p.deMentira } : null);
@@ -49,6 +50,7 @@ export const operacoesDeLeitura = [
           estilos: ['documentario', 'cartaz', 'caderno', 'noticiario'],
           formatos: ['deitado', 'em_pe', 'quadrado'],
           tiposDeCena: ['imagens_reais', 'historia_animada'],
+          historiaAnimada: { acoes: itens('acoes'), objetos: itens('objetos'), lugares: itens('lugares') },
           pecas: {
             voz: peca(encaixes.voz),
             instanteDasPalavras: peca(encaixes.palavras),

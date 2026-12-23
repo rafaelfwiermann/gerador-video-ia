@@ -50,7 +50,7 @@ test('história animada segue sem parar quando a pessoa pede, com elenco e açõ
   assert.deepEqual([lia?.roupa, lia?.cor, lia?.papel], ['vestido', '#b5532a', 'personagem']);
   assert.notEqual(lia?.voz.id, v.personagens[0]?.voz.id, 'cada um com a sua voz');
   const [cena] = v.cenas;
-  assert.ok(cena?.tipo === 'historia_animada' && cena.animacao.bloco && cena.animacao.lugar === 'praça');
+  assert.ok(cena?.tipo === 'historia_animada' && cena.animacao.bloco && cena.animacao.lugar === 'vila');
   assert.equal(cena.animacao.acoes[0]?.personagem, lia?.id);
   assert.deepEqual(await codigos(p, video), []);
 });

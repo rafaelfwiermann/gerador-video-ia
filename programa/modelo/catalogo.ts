@@ -31,6 +31,10 @@ const achar = <T extends Record<string, string>>(tabela: T, texto: string) => ch
 /** Itens de uma lista, para quem precisa escolher: o escritor, a IA e a tela. */
 export const itens = (lista: Lista): { nome: string; descricao: string }[] => Object.entries(CATALOGO[lista]).map(([nome, { descricao }]) => ({ nome, descricao }));
 
+export const nomesDe = <L extends Lista>(lista: L) => Object.keys(CATALOGO[lista]) as (Item<L> & string)[];
+export const EXPRESSOES = chaves(CATALOGO.expressoes);
+export const DIRECOES = chaves(CATALOGO.direcoes);
+
 /** `certo`: o texto fala mesmo desse item. Falso quer dizer que este é só o mais próximo. */
 export interface Achado<N extends string> {
   nome: N;
@@ -54,8 +58,48 @@ export const expressaoDoCatalogo = (texto: string): Expressao | null => (Object.
 
 type Acao = Animacao['acoes'][number];
 
+export type DeMao = Exclude<Objeto, 'sino'>;
+
+/** Como cada ação aparece escrita na tela. Lida de volta por `acaoDoCatalogo`, dá a mesma ação. */
+const FRASES: Record<NomeDaAcao, string> = {
+  bola_estoura: 'sai da bola de neve, que estoura',
+  bola_chega: 'uma bola de neve chega rolando',
+  sino_preso: 'puxa a corda, mas o sino está congelado',
+  toca_sino: 'toca o sino',
+  toca_sineta: 'balança a sineta',
+  entrega: 'entrega',
+  morde: 'morde o pão',
+  susto: 'leva um susto',
+  festa: 'pula de alegria',
+  grita: 'grita',
+  escuta: 'escuta com a mão na orelha',
+  medo: 'treme de medo',
+  ri: 'ri',
+  triste: 'abaixa a cabeça, triste',
+  acena: 'acena',
+  bravo: 'fica bravo, com as mãos na cintura',
+  pensa: 'pensa com o dedo no queixo',
+  dorme: 'dorme em pé',
+  aponta: 'aponta',
+  segura: 'segura',
+  sai: 'vai embora',
+  chega: 'chega andando',
+  olha: 'olha',
+  conversa: 'conversa',
+};
+const COM_ARTIGO: Record<DeMao, string> = { pao: 'o pão', sineta: 'a sineta', cesto: 'o cesto', papel: 'o papel', flor: 'a flor', caixa: 'o presente' };
+const PARA_ONDE: Record<Direcao, string> = { sino: 'para o sino', cima: 'para cima', baixo: 'para baixo', lados: 'para os lados', tras: 'para trás', esquerda: 'para a esquerda', direita: 'para a direita' };
+
+/** Um item do catálogo escrito em português, para guardar no vídeo. `para` é uma direção ou o nome de alguém. */
+export function escreverAcao(nome: NomeDaAcao, objeto: DeMao | null, para: string): Pick<Acao, 'acao' | 'detalhe'> {
+  const naMao = nome === 'segura' || nome === 'entrega' ? ` ${COM_ARTIGO[objeto ?? 'caixa']}` : '';
+  const limpo = para.trim();
+  return { acao: FRASES[nome] + naMao, detalhe: limpo in PARA_ONDE ? PARA_ONDE[limpo as Direcao] : limpo && `para ${limpo}` };
+}
+export const escreverLugar = (lugar: Item<'lugares'>): string => (lugar === 'dentro' ? 'dentro de casa' : lugar);
+
 /** O que fica na mão nesta ação. O sino não é de mão. */
-export function objetoDaAcao(acao: Pick<Acao, 'acao' | 'detalhe'>): Achado<Exclude<Objeto, 'sino'>> | null {
+export function objetoDaAcao(acao: Pick<Acao, 'acao' | 'detalhe'>): Achado<DeMao> | null {
   const { nome } = acaoDoCatalogo(acao.acao);
   const { objeto } = CATALOGO.acoes[nome] as Entrada;
   if (nome !== 'segura' && (!objeto || objeto === 'sino')) return null;
@@ -138,7 +182,7 @@ export function aparencia(p: Pick<Personagem, 'id' | 'aparencia' | 'roupa' | 'co
 export interface AcaoPronta {
   nome: NomeDaAcao;
   expressao: Expressao | null;
-  objeto: Exclude<Objeto, 'sino'> | null;
+  objeto: DeMao | null;
   /** Para onde ou para quem: uma direção da lista ou o id de um personagem. */
   para: string | null;
 }
@@ -146,7 +190,7 @@ export interface AcaoPronta {
 /** Quem o texto cita, fora quem faz a ação. */
 const citado = (texto: string, menos: string | null, elenco: Pick<Personagem, 'id' | 'nome'>[]) => {
   const limpo = simples(texto).replace(/[^a-z0-9]+/g, ' ');
-  return elenco.find((p) => p.id !== menos && simples(`${p.id} ${p.nome}`).split(/[^a-z0-9]+/).some((parte) => parte.length > 2 && !['seu', 'dona'].includes(parte) && ` ${limpo} `.includes(` ${parte} `)))?.id ?? null;
+  return elenco.find((p) => p.id !== menos && simples(`${p.id} ${p.nome}`).split(/[^a-z0-9]+/).some((parte) => parte.length > 1 && !/^(seu|dona|d[aeo]s?|[ao]s)$/.test(parte) && ` ${limpo} `.includes(` ${parte} `)))?.id ?? null;
 };
 
 export function acaoPronta(acao: Pick<Acao, 'acao' | 'detalhe' | 'expressao' | 'personagem'>, elenco: Pick<Personagem, 'id' | 'nome'>[]): AcaoPronta {
@@ -177,4 +221,38 @@ export function cenarioPronto(a: Pick<Animacao, 'lugar' | 'cenario' | 'clima' | 
     sino: casa(CATALOGO.objetos.sino.palavras, tudo) || a.acoes.some((x) => (CATALOGO.acoes[acaoDoCatalogo(x.acao).nome] as Entrada).objeto === 'sino'),
     sinoCongelado: /\bsino [a-z ]*(gelo|gelad|congelad)/.test(tudo) || a.acoes.some((x) => acaoDoCatalogo(x.acao).nome === 'sino_preso'),
   };
+}
+
+/** O que a cena pede e o desenho não sabe fazer, com o que vai aparecer no lugar. */
+export interface Troca {
+  oQue: 'acao' | 'objeto' | 'lugar' | 'personagem' | 'ninguem' | 'lotado';
+  pedido: string;
+  aparece: string;
+  /** Id da ação ou do personagem. */
+  peca?: string;
+}
+/** Quantas pessoas cabem em uma cena; o motor corta no mesmo número. */
+const CABEM = 6;
+
+export function trocasDaCena(a: Pick<Animacao, 'lugar' | 'cenario' | 'acoes'>, elenco: Pick<Personagem, 'id' | 'nome' | 'papel' | 'aparencia' | 'roupa'>[]): Troca[] {
+  const trocas: Troca[] = [];
+  const pedido = a.lugar || a.cenario;
+  const lugar = lugarDoCatalogo(a.lugar) ?? lugarDoCatalogo(a.cenario);
+  if (pedido.trim() && !lugar?.certo) trocas.push({ oQue: 'lugar', pedido, aparece: CATALOGO.lugares[lugar?.nome ?? 'campo'].descricao });
+  for (const x of a.acoes) {
+    const { nome, certo } = acaoDoCatalogo(x.acao);
+    const objeto = objetoDaAcao(x);
+    if (!certo) trocas.push({ oQue: 'acao', pedido: x.acao, aparece: CATALOGO.acoes[nome].descricao, peca: x.id });
+    else if (objeto && !objeto.certo) trocas.push({ oQue: 'objeto', pedido: x.acao, aparece: CATALOGO.objetos[objeto.nome].descricao, peca: x.id });
+    if (!nome.startsWith('bola_') && !elenco.some((p) => p.id === x.personagem)) trocas.push({ oQue: 'ninguem', pedido: x.acao, aparece: '', peca: x.id });
+  }
+  const emCena = elenco.filter((p) => p.papel !== 'narrador' || a.acoes.some((x) => x.personagem === p.id));
+  for (const p of emCena) {
+    // "Gaivota, menina de tranças" é apelido de gente.
+    const descrita = simples(p.aparencia);
+    const gente = Object.values(pessoas.tipos).some((x) => casa(x.palavras, descrita));
+    if (!gente && casa(pessoas.naoSaoGente, `${simples(p.nome)}. ${descrita}`)) trocas.push({ oQue: 'personagem', pedido: p.nome, aparece: 'uma pessoa', peca: p.id });
+  }
+  if (emCena.length > CABEM) trocas.push({ oQue: 'lotado', pedido: `${emCena.length} personagens`, aparece: `só os ${CABEM} primeiros` });
+  return trocas;
 }

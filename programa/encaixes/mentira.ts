@@ -32,11 +32,11 @@ export const escritorDeMentira: Escritor = {
       cenas: cenas.map((c, n) => ({
         ...c,
         falas: n % 2 ? [{ quem: 'Lia', texto: texto(n), jeito: 'rindo' }] : c.falas,
-        lugar: 'praça',
+        lugar: 'vila' as const,
         hora: 'manha' as const,
         clima: 'limpo' as const,
-        cenario: 'um coreto',
-        acoes: [{ quem: 'Lia', faz: 'acena', expressao: 'alegre', palavra: 'cena' }],
+        sino: 'nao' as const,
+        acoes: [{ quem: 'Lia', faz: 'acena' as const, objeto: null, para: '', expressao: 'feliz' as const, palavra: 'cena' }],
         camera: { plano: 'medio' as const, movimento: 'parada' as const },
       })),
     };

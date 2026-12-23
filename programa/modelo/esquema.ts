@@ -192,7 +192,7 @@ const cenaBase = {
 export const Acao = z.strictObject({
   id: Id,
   personagem: Id.nullable().default(null),
-  acao: z.string().trim().min(1).max(200).describe('por exemplo: acena, toca o sino, olha para a montanha'),
+  acao: z.string().trim().min(1).max(200).describe('por exemplo: acena, toca o sino, entrega o pão para a Cida. A lista do que o desenho sabe fazer está em opcoes'),
   detalhe: z.string().max(1000).default(''),
   expressao: z.string().max(60).default('').describe('cara do personagem: alegre, triste, surpreso, com medo...'),
   entra: NoComeco,

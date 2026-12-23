@@ -1,5 +1,6 @@
 /** O que o escritor devolve e como isso vira cenas. Os ids e as posições são sempre do programa. */
 import * as z from 'zod';
+import { DIRECOES, escreverAcao, escreverLugar, EXPRESSOES, nomesDe } from './catalogo.ts';
 import { Personagem, type Ancora, type Cena, type Personagem as UmPersonagem, type TipoDeVideo, type Video } from './esquema.ts';
 import { posicoes, separar } from './palavras.ts';
 
@@ -28,12 +29,21 @@ const CenaDeFotos = z.strictObject({
 const CenaDeHistoria = z.strictObject({
   titulo: Curto,
   falas: Falas,
-  lugar: Curto,
+  lugar: z.enum(nomesDe('lugares')),
   hora: z.enum(['manha', 'tarde', 'entardecer', 'noite']),
-  clima: z.enum(['limpo', 'neve', 'vento', 'chuva']),
-  cenario: z.string().max(600).describe('o que se vê no lugar'),
+  clima: z.enum(['limpo', 'neve', 'vento', 'chuva']).describe('neve também cobre o chão'),
+  sino: z.enum(['nao', 'normal', 'congelado']).describe('se há um sino grande no lugar'),
   acoes: z
-    .array(z.strictObject({ quem: z.string().max(80), faz: z.string().trim().min(1).max(200), expressao: z.string().max(60), palavra: Palavra }))
+    .array(
+      z.strictObject({
+        quem: z.string().max(80).describe('nome do personagem; vazio só na bola de neve de que ninguém sai'),
+        faz: z.enum(nomesDe('acoes')),
+        objeto: z.enum(nomesDe('objetos').filter((o) => o !== 'sino')).nullable().describe('o que segura ou entrega; null nas outras ações'),
+        para: z.string().max(80).describe(`para quem (nome de outro personagem da cena) ou para onde (${DIRECOES.join(', ')}); vazio se tanto faz`),
+        expressao: z.enum(EXPRESSOES),
+        palavra: Palavra,
+      }),
+    )
     .min(1)
     .max(6),
   camera: z.strictObject({ plano: z.enum(['geral', 'medio', 'perto', 'de_baixo']), movimento: z.enum(['parada', 'aproxima', 'afasta', 'acompanha']) }),
@@ -42,10 +52,10 @@ const Elenco = z
   .array(
     z.strictObject({
       nome: z.string().trim().min(1).max(80),
-      roupa: Curto,
+      roupa: Curto.describe('avental, camisa, camisa listrada, vestido ou casaco; e, se tiver, chapéu, gorro, boné, chapéu de padeiro, lenço na cabeça ou cachecol'),
       cor: z.string().regex(/^#[0-9a-fA-F]{6}$/).describe('cor principal da roupa, como #b5532a'),
       jeito: Curto,
-      aparencia: z.string().max(400),
+      aparencia: z.string().max(400).describe('comece por homem, mulher, idoso, idosa, menino ou menina; depois pele, cabelo (curto, longo, cacheado, coque, tranças, careca) e, se tiver, bigode, barba, óculos'),
     }),
   )
   .max(6);
@@ -114,11 +124,11 @@ export function aplicarRoteiro(video: Video, roteiro: Roteiro, vozes: string[]):
       sons: [],
       tipo: 'historia_animada',
       animacao: {
-        lugar: c.lugar,
+        lugar: escreverLugar(c.lugar),
         hora: c.hora,
         clima: c.clima,
-        cenario: c.cenario,
-        acoes: c.acoes.map((a) => ({ id: id('a'), personagem: quem(a.quem), acao: a.faz, expressao: a.expressao, detalhe: '', entra: na(a.palavra), sai: null })),
+        cenario: { nao: '', normal: 'Tem um sino.', congelado: 'O sino está congelado.' }[c.sino],
+        acoes: c.acoes.map((a) => ({ id: id('a'), personagem: a.quem ? quem(a.quem) : null, ...escreverAcao(a.faz, a.objeto, a.para), expressao: a.expressao, entra: na(a.palavra), sai: null })),
         camera: [{ id: id('k'), ...c.camera, alvo: '', entra: { em: 'cena', ponto: 'inicio' } }],
         codigo: null,
         bloco: null,
