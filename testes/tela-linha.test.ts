@@ -86,6 +86,32 @@ test('sons: mover gruda na palavra, aparar, dividir e apagar', async (t) => {
   assert.deepEqual(erros, []);
 });
 
+test('com uma fala escolhida, apagar tira só a fala; com a agulha fora do som, dividir explica', async (t) => {
+  const { pagina, erros, ler, salvo } = await abrirSino(t);
+  const antes = await ler();
+  const [cena] = antes.cenas;
+  const fala = cena?.falas.at(-1) ?? assert.fail();
+  const escolher = (seletor: string) => pagina.evaluate(`document.querySelector(${JSON.stringify(seletor)}).dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))`);
+  await escolher(`.clipe[data-id="${fala.id}"]`);
+  await ate(pagina, `document.querySelector('.clipe.sel')?.dataset.id === ${JSON.stringify(fala.id)}`, 'escolher a fala');
+  await pagina.keyboard.press('Delete');
+  // Se algo está preso às palavras dela, a tela pergunta antes.
+  const pergunta = await pagina.waitForSelector('dialog[open]', { timeout: 2000 }).catch(() => null);
+  if (pergunta) await clicar(pagina, 'Tirar a fala', 'dialog');
+  await salvo('tirar a fala', async () => !(await ler()).cenas.some((c) => c.falas.some((f) => f.id === fala.id)));
+  assert.deepEqual((await ler()).cenas.map((c) => c.id), antes.cenas.map((c) => c.id), 'a cena continua lá');
+
+  await escolher('.clipe[data-id=sopro]');
+  await ate(pagina, "document.querySelector('.clipe.sel')?.dataset.id === 'sopro'", 'escolher o som');
+  await pagina.keyboard.press('Home');
+  await escolher('.clipe[data-id=sopro]');
+  await pagina.evaluate("[...document.querySelectorAll('#recados .recado')].forEach((r) => r.remove())");
+  await pagina.keyboard.press('s');
+  await ate(pagina, "document.querySelector('#recados').textContent.includes('Leve a agulha para dentro do som')", 'explicar em português');
+  assert.equal((await ler()).cenas[1]?.sons.length, antes.cenas[1]?.sons.length);
+  assert.deepEqual(erros, []);
+});
+
 test('volume e mudo por personagem, música, legenda, estilo e formato', async (t) => {
   const { pagina, erros, ler, salvo } = await abrirSino(t);
   await clicar(pagina, 'Desligar som: João');
