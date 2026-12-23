@@ -1,6 +1,6 @@
 import * as z from 'zod';
 import { ErroDoPedido } from '../erros.ts';
-import { novoId } from '../guarda/guarda.ts';
+import { novoId } from '../guarda/ids.ts';
 import {
   Ancora,
   Animacao,

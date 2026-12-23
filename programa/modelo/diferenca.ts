@@ -130,7 +130,10 @@ export function desfazerPassos<T extends Objeto>(hoje: T, passos: Passo[]): { vi
   for (const p of passos) {
     const atual = pegar(hoje, p.caminho);
     if (p.tipo === 'valor') {
-      if (pegar(hoje, p.caminho.slice(0, -1)) === undefined) conflito(p.caminho, 'esta peça foi apagada depois');
+      // Voz e desenho são refeitos a partir do resto: nunca impedem um desfazer.
+      if (FEITOS_PELO_PROGRAMA.has(p.caminho.at(-1) ?? '')) {
+        if (iguais(atual, p.depois)) pendentes.push(() => trocar(video, p.caminho, structuredClone(p.antes)));
+      } else if (pegar(hoje, p.caminho.slice(0, -1)) === undefined) conflito(p.caminho, 'esta peça foi apagada depois');
       else if (mesmoConteudo(atual, p.depois)) pendentes.push(() => trocar(video, p.caminho, structuredClone(p.antes)));
       else if (!mesmoConteudo(atual, p.antes)) conflito(p.caminho, 'este ponto foi mudado de novo depois');
       continue;

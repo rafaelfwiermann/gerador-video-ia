@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { setTimeout as esperar } from 'node:timers/promises';
 import { ErroDoPedido } from './erros.ts';
 import type { ContextoDoTrabalho } from './encaixes/tipos.ts';
-import { novoId } from './guarda/guarda.ts';
+import { novoId } from './guarda/ids.ts';
 
 export type EstadoDoTrabalho = 'esperando' | 'fazendo' | 'pronto' | 'falhou' | 'cancelado';
 /** pesada: voz, 3D e MP4, um por vez. leve: fotos da prévia. */
@@ -25,6 +25,7 @@ export interface Trabalho {
 interface Interno {
   dados: Trabalho;
   faixa: Faixa;
+  cobre: ReadonlySet<string>;
   controle: AbortController;
   fazer: (ctx: ContextoDoTrabalho) => Promise<Record<string, unknown>>;
   fim: PromiseWithResolvers<Trabalho>;
@@ -44,7 +45,8 @@ export class Fila {
     this.#pastaBase = pastaBase;
   }
 
-  adicionar(pedido: { video: string; tipo: string; faixa: Faixa }, fazer: Interno['fazer']): Trabalho {
+  /** `cobre`: impressão de cada pedido que este trabalho atende; ver quemFaz. */
+  adicionar(pedido: { video: string; tipo: string; faixa: Faixa; cobre?: string[] }, fazer: Interno['fazer']): Trabalho {
     const dados: Trabalho = {
       id: novoId('trabalho'),
       video: pedido.video,
@@ -55,7 +57,7 @@ export class Fila {
       resultado: null,
       erro: null,
     };
-    const t: Interno = { dados, faixa: pedido.faixa, controle: new AbortController(), fazer, fim: Promise.withResolvers() };
+    const t: Interno = { dados, faixa: pedido.faixa, cobre: new Set(pedido.cobre), controle: new AbortController(), fazer, fim: Promise.withResolvers() };
     this.#todos.set(dados.id, t);
     this.#esquecerAntigos();
     this.#avisar(t);
@@ -71,8 +73,12 @@ export class Fila {
     return [...this.#todos.values()].filter((t) => !video || t.dados.video === video).map((t) => ({ ...t.dados }));
   }
 
-  emAndamento(video: string, tipo: string): Trabalho | undefined {
-    return this.listar(video).find((t) => t.tipo === tipo && (t.estado === 'esperando' || t.estado === 'fazendo'));
+  /** O trabalho em andamento que já vai atender todos estes pedidos. */
+  quemFaz(video: string, tipo: string, pedidos: string[] = []): Trabalho | undefined {
+    const achado = [...this.#todos.values()].find(
+      ({ dados: d, cobre }) => d.video === video && d.tipo === tipo && (d.estado === 'esperando' || d.estado === 'fazendo') && pedidos.every((p) => cobre.has(p)),
+    );
+    return achado && { ...achado.dados };
   }
 
   /** Espera terminar, mas no máximo `ms`. Devolve o estado do momento. */

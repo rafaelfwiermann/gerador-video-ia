@@ -2,6 +2,8 @@ import * as z from 'zod';
 import { ErroDoPedido } from '../erros.ts';
 import { aprovacoes } from '../guarda/aprovacao.ts';
 import type { Cena, Video } from '../modelo/esquema.ts';
+import { gravacaoVale } from '../modelo/impressao.ts';
+import { blocoVale } from '../modelo/producao.ts';
 import { linhaDoTempo } from '../modelo/tempo.ts';
 import { problemas } from '../verificacao.ts';
 import type { Contexto, Resposta } from './tipos.ts';
@@ -9,7 +11,7 @@ import type { Contexto, Resposta } from './tipos.ts';
 export const DoVideo = { video: z.string().min(1).max(60).describe('id do vídeo') };
 export const ParaMudar = {
   ...DoVideo,
-  versaoLida: z.number().int().min(1).describe('versão que você leu por último; versão velha é recusada'),
+  versaoLida: z.number().int().min(1).describe('versão que você leu por último. Se alguém mudou o vídeo depois dela, o pedido é recusado; voz ou desenho que ficou pronto não conta'),
 };
 
 export function acharCena(video: Video, id: string): Cena {
@@ -19,11 +21,15 @@ export function acharCena(video: Video, id: string): Cena {
 }
 
 /** Tira o que só o programa usa, para a leitura ficar curta. */
-export function cenaParaLer(cena: Cena): Record<string, unknown> {
-  const falas = cena.falas.map(({ gravacao, ...resto }) => ({ ...resto, gravada: gravacao !== null }));
+export function cenaParaLer(video: Video, cena: Cena): Record<string, unknown> {
+  const estado = (existe: boolean, vale: boolean) => (vale ? 'pronta' : existe ? 'antiga' : 'falta');
+  const falas = cena.falas.map((fala) => {
+    const { gravacao, ...resto } = fala;
+    return { ...resto, gravada: gravacao !== null, voz: estado(gravacao !== null, gravacaoVale(video, fala)) };
+  });
   if (cena.tipo !== 'historia_animada') return { ...cena, falas };
   const { bloco, ...animacao } = cena.animacao;
-  return { ...cena, falas, animacao: { ...animacao, animada: bloco !== null } };
+  return { ...cena, falas, animacao: { ...animacao, animada: bloco !== null, desenho: estado(bloco !== null, blocoVale(video, cena)) } };
 }
 
 export function resumo(video: Video): Record<string, unknown> {

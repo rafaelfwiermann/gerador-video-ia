@@ -76,7 +76,7 @@ export const operacoesDeLeitura = [
         personagens,
         midias: midias.map(({ sha256: _, ...m }) => m),
         aprovado: await aprovacoes(ctx.guarda, video),
-        ...(completo ? { cenasCompletas: video.cenas.map(cenaParaLer) } : {}),
+        ...(completo ? { cenasCompletas: video.cenas.map((c) => cenaParaLer(video, c)) } : {}),
       });
     },
   }),
@@ -84,13 +84,13 @@ export const operacoesDeLeitura = [
     ...leitura,
     nome: 'ler_cena',
     titulo: 'Ler uma cena',
-    descricao: 'Mostra tudo de uma cena: falas, elementos, sons, ações, câmera e o instante de cada palavra e de cada peça.',
+    descricao: 'Mostra tudo de uma cena: falas, elementos, sons, ações, câmera e o instante de cada palavra e de cada peça. "voz" e "desenho" dizem se está pronta, antiga (toca a versão anterior até refazer) ou se falta.',
     entrada: z.strictObject({ ...DoVideo, cena: z.string() }),
     async fazer(ctx, { video: id, cena: idDaCena }) {
       const video = await ctx.guarda.ler(id);
       const cena = acharCena(video, idDaCena);
       return {
-        dados: { versao: video.versao, cena: cenaParaLer(cena), tempo: linhaDoTempo(video).cenas.find((c) => c.id === cena.id) },
+        dados: { versao: video.versao, cena: cenaParaLer(video, cena), tempo: linhaDoTempo(video).cenas.find((c) => c.id === cena.id) },
         proximo: 'Para mudar, use alterar_cena; para trocar a palavra de uma peça, prender. Informe esta versão.',
       };
     },

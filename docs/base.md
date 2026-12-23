@@ -17,10 +17,12 @@ Os vídeos ficam em `videos/`, fora do Git. A variável `GERADOR_PASTA` troca o 
 
 1. **Um arquivo é a verdade:** `videos/<id>/video.json`. O HTML do HyperFrames é gerado dele a cada uso e nunca é editado, então remontar não apaga ajuste. Ao lado fica `video.copia.json`, usada sozinha se o primeiro ficar ilegível.
 2. **Ninguém digita segundos.** Tudo entra no começo ou no fim da cena, ou preso a uma palavra: `{"em":"palavra","fala":"f1","palavra":"sino","vez":1}`. Os instantes saem da voz (`programa/modelo/tempo.ts`).
-3. **Toda mudança leva `versaoLida`.** Se alguém mudou antes, ela é recusada (`versao_velha`) com a lista do que mudou.
+3. **Toda mudança leva `versaoLida`.** Se alguém mudou antes, ela é recusada (`versao_velha`) com a lista do que mudou. Voz ou desenho que ficou pronto não conta: quem edita durante a geração não é recusado. Só `aprovar` exige a versão exata.
 4. **Desfazer tira só uma mudança.** Se alguém mexeu no mesmo ponto depois, nada é desfeito e vem `conflito`. Mostre à pessoa e, se ela quiser, repita com `emConflito: "manter_posteriores"`. Desfazer um "desfazer" refaz.
 5. **Só a pessoa aprova.** A aprovação vale para aquele conteúdo; qualquer mudança a derruba. Sem ela não há MP4.
-6. **Toda resposta traz `proximo`:** o passo seguinte, em português, pronto para mostrar.
+6. **Nada é feito duas vezes.** Cada voz e cada desenho fica guardado pelo pedido que o gerou (texto, voz, ações, câmera, cenário, tempos). Voltou ao mesmo pedido, por desfazer ou por escrever igual, ele volta na mesma hora.
+7. **O desenho antigo fica na tela** até o novo ficar pronto, com um aviso na prévia. Só a aprovação e o MP4 exigem o novo.
+8. **Toda resposta traz `proximo`:** o passo seguinte, em português, pronto para mostrar.
 
 ## Como a tela conversa com o servidor
 
@@ -44,6 +46,10 @@ async function pedir(operacao, corpo) {
   return r.json(); // { ok, dados, proximo, imagens? } ou { ok: false, erro: { codigo, mensagem, dados }, proximo }
 }
 ```
+
+Em `ler_cena` e em `ler_video` com `completo`, cada fala traz `voz` e cada cena animada traz `desenho`: `pronta`, `antiga` (mudou depois; o desenho antigo segue tocando) ou `falta`.
+
+Pedir `gerar` de novo durante um trabalho devolve o mesmo trabalho se ele já cobre tudo; se a cena mudou, entra outro na fila e vale o último pedido.
 
 Quando chegar um aviso `video` com versão maior que a sua, leia o vídeo de novo: pode ter sido a IA ou o fim de uma gravação.
 
