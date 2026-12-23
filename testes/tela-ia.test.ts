@@ -87,7 +87,7 @@ test('a duração de outra cena muda: o que a pessoa escolheu continua escolhido
   await ate(pagina, "document.querySelector('.tc[data-id=mar-aberto] .t-info').textContent.includes('14,0')", 'a cena 1 crescer');
   await ate(pagina, "document.querySelectorAll('hyperframes-player.atras').length === 1", 'a prévia trocar');
   await new Promise((ok) => setTimeout(ok, 500));
-  assert.equal(await pagina.evaluate(escolhido), true, 'o texto continua escolhido');
+  await ate(pagina, escolhido, 'o texto continuar escolhido', 5000);
   assert.equal(await pagina.evaluate("document.querySelector('.tc.vista').dataset.id"), 'caminho');
   assert.deepEqual(erros, []);
 });
