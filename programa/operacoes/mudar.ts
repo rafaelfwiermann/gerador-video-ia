@@ -27,9 +27,9 @@ import { operacao } from './tipos.ts';
 
 const mudanca = { quem: 'todos', so_leitura: false } as const;
 
-// O que só o programa escreve (gravação e bloco) não entra por aqui.
+// O que só o programa escreve (gravação e bloco) não entra por aqui, nem código: a cena é só dados.
 const FalaNova = Fala.omit({ gravacao: true });
-const AnimacaoNova = Animacao.omit({ bloco: true });
+const AnimacaoNova = Animacao.omit({ bloco: true, codigo: true });
 const CenaNova = z.discriminatedUnion('tipo', [
   CenaDeImagens.extend({ falas: z.array(FalaNova).max(60).default([]) }),
   CenaAnimada.extend({ falas: z.array(FalaNova).max(60).default([]), animacao: AnimacaoNova.prefault({}) }),
@@ -38,7 +38,7 @@ const CenaNova = z.discriminatedUnion('tipo', [
 function cenaCompleta(nova: z.output<typeof CenaNova>): Cena {
   const falas = nova.falas.map((f) => ({ ...f, gravacao: null }));
   if (nova.tipo === 'imagens_reais') return { ...nova, falas };
-  return { ...nova, falas, animacao: { ...nova.animacao, bloco: null } };
+  return { ...nova, falas, animacao: { ...nova.animacao, codigo: null, bloco: null } };
 }
 
 /** Junta por id: quem existe é trocado, quem não existe entra no fim. */
@@ -337,7 +337,6 @@ export const operacoesDeMudanca = [
       lugar: AnimacaoNova.shape.lugar.unwrap().optional(),
       hora: AnimacaoNova.shape.hora.unwrap().optional(),
       clima: AnimacaoNova.shape.clima.unwrap().optional(),
-      codigo: z.string().max(200_000).nullable().optional().describe('cena escrita para o motor 3D'),
       tirar: z.array(z.string()).max(100).default([]),
     }),
     async fazer(ctx, e) {
@@ -346,7 +345,6 @@ export const operacoesDeMudanca = [
         ...e.ajustes.map((a) => `${a.id} (${Object.keys(a).filter((k) => k !== 'id').join(', ')})`),
         ...[...(e.elementos ?? []), ...(e.sons ?? []), ...(e.acoes ?? []), ...(e.camera ?? [])].map((x) => x.id),
         ...DO_CENARIO.filter((k) => e[k] !== undefined),
-        ...(e.codigo === undefined ? [] : ['código']),
         ...e.tirar.map((x) => `tirou ${x}`),
       ];
       const descricao = `Alterou a cena ${e.cena}: ${mexeu.join('; ') || 'nada'}`.slice(0, 300);
@@ -367,8 +365,7 @@ export const operacoesDeMudanca = [
           juntar(cena.animacao.acoes, e.acoes);
           juntar(cena.animacao.camera, e.camera);
           for (const k of DO_CENARIO) if (e[k] !== undefined) Object.assign(cena.animacao, { [k]: e[k] });
-          if (e.codigo !== undefined) cena.animacao.codigo = e.codigo;
-        } else if (e.acoes ?? e.camera ?? e.codigo ?? DO_CENARIO.find((k) => e[k] !== undefined)) {
+        } else if (e.acoes ?? e.camera ?? DO_CENARIO.find((k) => e[k] !== undefined)) {
           throw new ErroDoPedido('invalido', 'Ações, câmera e cenário só existem em cena de história animada.', 'Use elementos, ou crie uma cena historia_animada.');
         }
         for (const id of e.tirar) {

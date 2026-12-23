@@ -1,5 +1,6 @@
 /** Ícones do protótipo aprovado. */
 const DESENHOS = {
+  ajustes: '<path d="M4 7h8M18 7h2M4 17h2M12 17h8"/><circle cx="15" cy="7" r="2.600"/><circle cx="9" cy="17" r="2.600"/>',
   tocar: '<path d="M7 4.5v15l12-7.5z" fill="currentColor" stroke="none"/>',
   pausar: '<path d="M7 5h3.6v14H7zM13.4 5H17v14h-3.6z" fill="currentColor" stroke="none"/>',
   parar: '<path d="M6.5 6.5h11v11h-11z" fill="currentColor" stroke="none"/>',

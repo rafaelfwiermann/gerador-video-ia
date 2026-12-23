@@ -98,8 +98,6 @@ export interface PedidoDeAnimacao {
   clima: CenaAnimada['animacao']['clima'];
   /** O resto da descrição do lugar, em texto livre. */
   cenario: string;
-  /** Código da cena para o motor, se houver. É código: rode isolado, sem rede e só com ctx.pasta. */
-  codigo: string | null;
   personagens: Pick<Personagem, 'id' | 'papel' | 'aparencia' | 'roupa' | 'cor' | 'jeito'>[];
   falas: { id: string; personagem: string; texto: string; inicio: number; fim: number; palavras: Palavra[] }[];
   acoes: (Omit<CenaAnimada['animacao']['acoes'][number], 'entra' | 'sai'> & { entra: number; sai: number | null })[];

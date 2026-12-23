@@ -177,7 +177,7 @@ Nenhuma destas operações pede `video` ou `versaoLida`: valem para o programa t
 
 | Operação | Quem | Campos | Volta em `dados` |
 |---|---|---|---|
-| `ler_configuracoes` | todos | | `conexoes`, `preferencias`, `padroes`, `voz`, `podeGuardarChave` |
+| `ler_configuracoes` | todos | | `conexoes`, `preferencias`, `padroes`, `voz`, `podeGuardarChave`, `avisos` |
 | `salvar_chave` | só a pessoa | `conexao`, `chave` | `conexao` (já testada) |
 | `testar_conexao` | só a pessoa | `conexao` | `conexao` |
 | `apagar_chave` | só a pessoa | `conexao` | `conexao` |
@@ -208,6 +208,7 @@ Cada conexão vem assim:
 - `situacao`: `funcionando`, `sem_teste`, `sem_chave`, `no_limite`, `com_erro` ou `desligada`. Mostre `mensagem` junto.
 - `grupo`: `imagens` ou `escrita`. Mostre os grupos que vierem: um serviço novo (outra fonte, imagem ou vídeo com IA) aparece na lista sem mudar a tela, e só entra nela quando funcionar.
 - `chave` é `null` se não há chave. `final` são as 4 últimas letras e só vai para a tela, nunca para a IA. A chave inteira não volta em resposta nenhuma: o campo de colar começa sempre vazio.
+- `avisos` é uma lista de frases prontas para mostrar no alto da tela. Hoje avisa quando um arquivo de configurações estava estragado e a cópia foi usada. Vale até o programa ser desligado.
 - `podeGuardarChave: false` quer dizer que este computador não tem a proteção do Windows; esconda o campo da chave.
 - O aviso `configuracoes`, em `/eventos`, chega quando algo muda. Ele vem vazio: leia de novo.
 - As chaves ficam em `%LOCALAPPDATA%\GeradorDeVideo` (troque com `GERADOR_AJUSTES`; **use uma pasta provisória nos testes**), fechadas pela proteção do Windows para o usuário atual. Uma IA com acesso livre ao computador, rodando como o mesmo usuário, conseguiria abri-las por fora do programa.
@@ -218,10 +219,10 @@ Cada conexão vem assim:
 
 `npm run motor3d` instala o Python do motor em `.cache/motor3d`, dentro do projeto (cerca de 450 MB; precisa do Python 3.12). Sem ele, o programa usa os quadrados coloridos de teste. O motor vem do [animation-engine](../motor3d/MUDANCAS.md), com licença Apache 2.0.
 
-- **Sem código**, a cena é montada sozinha a partir de lugar, hora, clima, aparência, ações e câmera. Ele entende ações como acena, aponta, toca, pula, leva um susto, ri, chora, treme, pensa, dorme, olha, chega e sai; o resto vira um gesto simples. Lugares: vila, campo, praia, neve, montanha e dentro de casa.
-- **Limites da montagem sozinha:** todo personagem é um boneco de duas pernas (um farol ou um bicho não sai com a forma dele), e dois personagens não se tocam. Para mais que isso, use `codigo`.
-- **Com `codigo`**, a cena cria `def cena(p)` e devolve uma `Scene`. `p.quando("sino")` dá o instante da palavra e `p.pronta()` dá a cena montada, para mudar só uma parte. Exemplos de uso do motor: a documentação do animation-engine.
-- **Isolamento:** o código é lido antes de rodar e só passam contas, `math`, `numpy` e o motor. Depois, uma trava do Python recusa internet, outros programas e arquivos fora do motor. Não é uma parede do sistema operacional: um defeito em uma biblioteca nativa poderia passar.
+- **A cena é só dados.** Quem monta o desenho é sempre o programa, a partir de lugar, hora, clima, aparência, ações e câmera. Ele entende ações como acena, aponta, toca, pula, leva um susto, ri, chora, treme, pensa, dorme, olha, chega e sai; o resto vira um gesto simples. Lugares: vila, campo, praia, neve, montanha e dentro de casa.
+- **Limites:** todo personagem é um boneco de duas pernas (um farol ou um bicho não sai com a forma dele), e dois personagens não se tocam.
+- **Código não entra.** `criar_cena` e `alterar_cena` recusam o campo `codigo`, e o motor recusa um pedido com qualquer campo que ele não conheça. Vídeo antigo que tenha código abre sem perder nada: o código não roda, e `verificar` traz o aviso `codigo_ignorado`. O campo continua no arquivo, vazio, para os vídeos já salvos abrirem.
+- **Segunda proteção:** depois de tudo aberto, uma trava do Python tira do motor a internet, os outros programas e os arquivos de fora. Não é uma parede do sistema operacional, mas nada que venha do vídeo é executado.
 - **Qualidade:** 1280 × 720 (`normal`). `GERADOR_3D=rascunho` desenha em 640 × 360. Trocar a qualidade não refaz o que já está pronto.
 - **Placa de vídeo:** sem memória livre, o trabalho espera até 15 minutos e avisa.
 - `GERADOR_PYTHON` usa outro Python que já tenha as peças.

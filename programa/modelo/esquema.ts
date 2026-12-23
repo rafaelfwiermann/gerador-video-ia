@@ -221,7 +221,8 @@ export const Animacao = z.strictObject({
   cenario: z.string().max(3000).default('').describe('o resto da descrição do lugar'),
   acoes: z.array(Acao).max(100).default([]),
   camera: z.array(Tomada).max(60).default([]),
-  codigo: z.string().max(200_000).nullable().default(null).describe('cena escrita para o motor 3D, se houver'),
+  /** Sem uso: nenhuma operação escreve e o motor nunca recebe. Fica aqui para os vídeos já salvos continuarem abrindo. */
+  codigo: z.string().max(200_000).nullable().default(null),
   bloco: Bloco.nullable().default(null),
 });
 

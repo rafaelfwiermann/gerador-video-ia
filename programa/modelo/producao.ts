@@ -17,7 +17,6 @@ export function pedidoDeAnimacao(video: Video, cena: CenaAnimada): PedidoDeAnima
     hora: cena.animacao.hora,
     clima: cena.animacao.clima,
     cenario: cena.animacao.cenario,
-    codigo: cena.animacao.codigo,
     personagens: video.personagens
       .filter((p) => usados.has(p.id))
       .map(({ id, papel, aparencia, roupa, cor, jeito }) => ({ id, papel, aparencia, roupa, cor, jeito })),

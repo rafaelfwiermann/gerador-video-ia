@@ -1,6 +1,7 @@
 /**
  * Motor 3D de verdade: a pasta motor3d/, em Python, com a placa de vídeo.
- * O código da cena roda em outro processo, atrás das duas barreiras de motor3d/isolamento.py.
+ * O pedido só leva dados. Quem monta a cena é sempre motor3d/cena_pronta.py, em outro processo e atrás da
+ * trava de motor3d/isolamento.py. Nada que venha do vídeo é executado.
  */
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
@@ -77,7 +78,7 @@ export function motor3d(qualidade: Qualidade): Motor3D {
       await rodar(pythonDoMotor(), ['-I', '-B', DESENHAR], { pasta: ctx.pasta, sinal: ctx.sinal, limiteMs, ambiente: ambienteDoMotor(), entrada, aoVivo }).catch((erro: Error & { erros?: string }) => {
         ctx.sinal.throwIfAborted();
         const recusado = /ERRO: (.+)/.exec(erro.erros ?? '')?.[1];
-        if (recusado) throw new ErroDoPedido('invalido', recusado.trim(), 'Corrija o código da cena, ou apague-o para o programa montar a cena sozinho.');
+        if (recusado) throw new ErroDoPedido('invalido', `O motor 3D recusou a cena: ${recusado.trim()}.`, 'Mostre este aviso à IA: é um defeito do programa, não do vídeo.');
         const ultima = erro.erros?.trim().split('\n').at(-1) ?? '';
         throw new Error(`O motor 3D não conseguiu desenhar a cena. ${ultima || erro.message}`);
       });

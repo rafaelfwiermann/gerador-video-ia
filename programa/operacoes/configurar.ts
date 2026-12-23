@@ -88,8 +88,8 @@ export const operacoesDeConfigurar = [
       const conexoes = await Promise.all(CONEXOES.map((c) => mostrar(ctx, c)));
       const { voz } = ctx.encaixes;
       return {
-        dados: { conexoes, preferencias, padroes, voz: { motor: voz.nome, deTeste: voz.deMentira, vozes: await voz.vozes() }, podeGuardarChave: ctx.ajustes.podeGuardarChave },
-        proximo: 'Preferências e padrões mudam com mudar_preferencias e mudar_padroes. Chave, só a pessoa coloca, na tela de Configurações.',
+        dados: { conexoes, preferencias, padroes, voz: { motor: voz.nome, deTeste: voz.deMentira, vozes: await voz.vozes() }, podeGuardarChave: ctx.ajustes.podeGuardarChave, avisos: ctx.ajustes.avisos },
+        proximo: ctx.ajustes.avisos.length ? `Mostre à pessoa: ${ctx.ajustes.avisos.join(' ')}` :'Preferências e padrões mudam com mudar_preferencias e mudar_padroes. Chave, só a pessoa coloca, na tela de Configurações.',
       };
     },
   }),

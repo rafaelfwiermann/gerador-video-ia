@@ -1,7 +1,8 @@
 /** A barra de cima: marca, menu, nome do vídeo e o aviso das peças de teste. */
 import { $, $$, botao, el, esc } from './base.js';
 import { abrirJanelinha } from './avisos.js';
-import { ligado, ouvir, pedir } from './servidor.js';
+import { ico } from './icones.js';
+import { existe, ligado, ouvir, pedir } from './servidor.js';
 
 const MARCA =
   '<svg width="26" height="26" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="15" fill="#f3efe1"/><g fill="#232b28"><circle cx="16" cy="8" r="3.600"/><circle cx="23" cy="20" r="3.600"/><circle cx="9" cy="20" r="3.600"/></g><circle cx="16" cy="16" r="2" fill="#ff6f4e"/></svg><b>Carretel</b>';
@@ -46,7 +47,11 @@ export function topo(aqui, { meio = [], fim = [] } = {}) {
   teste.setAttribute('aria-haspopup', 'dialog');
   teste.hidden = true;
   void pecasDeTeste().then((l) => (teste.hidden = !l.length));
-  barra.replaceChildren(marca, menu, ...meio, el('span', 'vao'), teste, ...fim);
+  // Configurações fica à vista em toda tela: é onde se liga o que o programa usa de fora.
+  const ajustes = existe('ler_configuracoes')
+    ? [botao(`bt-ajustes${aqui === 'ajustes' ? ' aqui' : ''}`, `${ico('ajustes', 18)}<span>Configurações</span>`, () => (location.hash = '#/configuracoes'))]
+    : [];
+  barra.replaceChildren(marca, menu, ...meio, el('span', 'vao'), teste, ...ajustes, ...fim);
   mostrarLigacao();
 }
 
