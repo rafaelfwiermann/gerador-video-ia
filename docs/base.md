@@ -132,6 +132,8 @@ Campos novos em peças que já existiam, todos por `alterar_cena`:
 - **Som:** `corte`, `duracao` e `atraso`. O `atraso` é do programa: mantém junto um som dividido.
 - **Cena de fotos:** `busca`, o texto que `produzir` usa para achar a foto (muda em `campos`).
 - **Foto (etapa 4):** `zoom`, de 1 a 3.
+- **Cena:** `ar` (`nenhum`, `vento`, `chuva`, `poeira`, `bolhas`), em `campos`. Vale nos dois tipos.
+- **Texto:** `entrada` ganhou `digita` (letra por letra) e `conta` (o número sobe até o valor; texto sem número só aparece).
 
 ### O que está sendo refeito
 
@@ -227,7 +229,7 @@ Voz ou animação feita por peça de mentira impede a aprovação do vídeo. O c
 
 ## Do protótipo, ainda falta na montagem
 
-- a figura falante com boca que mexe, os efeitos "no ar" (vento, chuva, poeira, bolhas) e as entradas "digita" e "conta";
+- a figura falante com boca que mexe;
 - aparar o áudio de uma fala e baixar a música sozinha durante a voz;
 - pedir à IA dentro da tela: hoje a conversa é pelo Claude, com o MCP.
 

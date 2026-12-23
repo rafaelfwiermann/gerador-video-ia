@@ -5,7 +5,7 @@ import { limpa } from './palavras.js';
 export const PAPEIS = { titulo: 'Título', frase: 'Frase', numero: 'Número', rotulo: 'Legenda do número', topico: 'Assunto', chapeu: 'Chapéu' };
 export const ESTILOS = { documentario: 'Documentário', cartaz: 'Cartaz', caderno: 'Caderno', noticiario: 'Noticiário' };
 export const PASSAGENS = { corte: 'Corte seco', escurece: 'Escurece', desliza: 'Desliza' };
-export const ENTRADAS = { sobe: 'Sobe', aparece: 'Aparece', cresce: 'Cresce', nenhuma: 'Já está lá' };
+export const ENTRADAS = { sobe: 'Sobe', aparece: 'Aparece', cresce: 'Cresce', digita: 'Letra por letra', conta: 'Número que conta', nenhuma: 'Já está lá' };
 export const CAMERAS_DA_FOTO = {
   aproxima: 'Aproxima devagar',
   afasta: 'Afasta devagar',

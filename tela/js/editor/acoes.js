@@ -161,13 +161,15 @@ export async function dividirNaAgulha() {
   const palavra = melhor.fala.palavras[melhor.i];
   const semelhantes = melhor.fala.palavras.slice(0, melhor.i + 1).filter((p) => semEnfeite(p.texto) === semEnfeite(palavra.texto)).length;
   const corte = melhor.i === 0 ? {} : { palavra: palavra.texto, vez: semelhantes };
+  const video = atual.id;
   const r = await fazer('dividir_cena', { cena: aqui.cena.id, fala: melhor.fala.id, ...corte });
-  if (!r.ok) return;
+  // Fala cortada no meio muda de texto nas duas metades.
+  if (r.ok && melhor.i > 0) void gravarVozesDe(video);
+  if (!r.ok || !atual) return;
   levarAte(sel, { tipo: 'cena', cena: r.dados.cenaNova, id: r.dados.cenaNova });
   comDesfazer(`Cena dividida antes de “${palavra.texto}”.`);
-  // Fala cortada no meio muda de texto nas duas metades.
-  if (melhor.i > 0) void gravarVozes();
 }
+
 /* ---------- falas ---------- */
 
 /** O programa só aceita a lista de falas inteira; as que não mudam vão como estão, e a voz delas é mantida. */
@@ -199,19 +201,23 @@ export async function apagarFala(cena, id) {
 
 /** Troca o texto e já grava a voz nova. O que estava preso às palavras acompanha. */
 export async function trocarFala(idDaCena, id, texto) {
+  const video = atual?.id;
   const r = await ajustarPeca(idDaCena, id, { texto }, { minha: texto });
   if (!r.ok) return false;
-  await gravarVozes();
+  await gravarVozesDe(video);
   return true;
 }
 export async function trocarQuemFala(idDaCena, id, personagem) {
+  const video = atual?.id;
   const r = await ajustarPeca(idDaCena, id, { personagem });
-  if (r.ok) await gravarVozes();
+  if (r.ok) await gravarVozesDe(video);
 }
 
 /** Grava só o que falta. O andamento chega pelos avisos do programa. */
-export async function gravarVozes() {
-  const r = await pedir('gerar', { video: atual.id, oQue: 'vozes' });
+export const gravarVozes = () => gravarVozesDe(atual?.id);
+/** Com o vídeo dito antes: a pessoa pode ter saído dele enquanto o texto era salvo. */
+async function gravarVozesDe(video) {
+  const r = await pedir('gerar', { video, oQue: 'vozes' });
   if (!r.ok && r.erro.codigo !== 'invalido') recado(r.erro.mensagem);
   sinal('painel');
   return r.ok;
