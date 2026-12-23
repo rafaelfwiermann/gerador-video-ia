@@ -113,6 +113,9 @@ test('troca a fala, a voz é gravada sozinha e o que estava preso acompanha; pre
   await pagina.keyboard.press('Enter');
   await pagina.keyboard.up('Control');
   await ate(pagina, "document.querySelector('.conferir-bt')?.textContent.includes('a palavra “chuva” saiu da fala')", 'avisar da palavra');
+  // A barra da gravação entra e sai no alto do painel e muda os botões de lugar: espera ela terminar para mirar.
+  await salvo('a voz da fala nova', async () => (await cena(0)).falas[0]?.gravacao?.palavras.length === 4);
+  await ate(pagina, "!document.querySelector('#lado .trabalho') && !document.querySelector('.b-fala .bt-ouvir').disabled", 'o painel sossegar');
   await clicarEm(pagina, '.conferir-bt');
   await clicar(pagina, 'mar.', '#lado');
   await salvo('prender em mar', async () => {
