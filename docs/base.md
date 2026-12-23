@@ -134,7 +134,6 @@ Os formatos estão em `programa/encaixes/tipos.ts`. Ligar uma peça real é escr
 |---|---|---|
 | Voz | apitos | texto, jeito, voz e velocidade; devolve um WAV |
 | Instante das palavras | conta de letras | o WAV e as palavras; devolve início e fim de cada uma, na mesma ordem |
-| Imagens | desenhos feitos em código | o texto da busca; devolve achados com licença e baixa o escolhido |
 | Motor 3D | quadrados coloridos | a cena, com lugar, hora, clima, aparência, expressão, falas, ações e câmera já em segundos; devolve um bloco de vídeo sem voz, música ou legenda |
 | MP4 final | desligado | a pasta montada; devolve o MP4 |
 
