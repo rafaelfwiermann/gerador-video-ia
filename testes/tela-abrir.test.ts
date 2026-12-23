@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { OPERACOES } from '../programa/operacoes/index.ts';
 import { abrirTela, ate, clicar } from './tela-apoio.ts';
 
 const PREVIA = "document.querySelector('.caixa-palco hyperframes-player:not(.atras)')";
@@ -77,9 +78,16 @@ test('lista: procura, muda o nome, manda para a lixeira e mostra o vídeo que n�
 
   await clicar(pagina, 'Mais ações para Café e sono');
   await clicar(pagina, 'Apagar');
-  await clicar(pagina, 'Apagar', 'dialog');
+  // Quando o programa sabe trazer de volta, a tela não pergunta: apaga e oferece "Desfazer".
+  const daParaVoltar = OPERACOES.some((o) => o.nome === 'recuperar_video');
+  if (!daParaVoltar) await clicar(pagina, 'Apagar', 'dialog');
   await ate(pagina, "document.querySelectorAll('.fita').length === 0", 'sair da lista');
   assert.deepEqual((await guarda.listar()).map((v) => v.titulo), ['Rios que voam']);
+  if (daParaVoltar) {
+    await clicar(pagina, 'Desfazer', '#recados');
+    await ate(pagina, "document.querySelector('.fita h2')?.textContent === 'Café e sono'", 'voltar da lixeira');
+    assert.equal((await guarda.listar()).length, 2);
+  }
   assert.deepEqual(erros, []);
 });
 
