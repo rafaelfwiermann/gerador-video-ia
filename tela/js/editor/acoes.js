@@ -2,6 +2,7 @@
 import { atual, mudar, terminarFila } from '../aberto.js';
 import { perguntar, recado } from '../avisos.js';
 import { el, esc } from '../base.js';
+import { frase } from '../descrever.js';
 import { limpa, prenderEm, semEnfeite } from '../palavras.js';
 import { pedir } from '../servidor.js';
 import { acharPeca, cenaEm, cenaNoTempo, cenaPorId, ed, mostrarCena, novoId, selecionar, sinal, tocarEmVolta } from './estado.js';
@@ -45,17 +46,28 @@ export async function desfazerMudanca(numero) {
   if (!certeza) return false;
   return (await fazer('desfazer', { mudanca: numero, emConflito: 'manter_posteriores' })).ok;
 }
+/** ": mudou a fala da cena 1", para o recado dizer o que voltou. */
+function oQueFoi(numero) {
+  const { mudancas } = atual.historico;
+  const mudanca = mudancas.find((m) => m.versao === numero);
+  const texto = mudanca ? frase(mudanca, atual, mudancas).replace(/^(Desfez|Refez): /, '') : '';
+  return texto ? `: ${texto.charAt(0).toLowerCase()}${texto.slice(1)}` : '.';
+}
 export async function desfazer() {
   await terminarFila();
   if (!atual) return;
   const numero = atual.historico.botoes.desfazer;
-  if (numero !== null && (await desfazerMudanca(numero))) recado('Desfeito.', 'Refazer', refazer, 3500);
+  if (numero === null) return;
+  const foi = oQueFoi(numero);
+  if (await desfazerMudanca(numero)) recado(`Desfeito${foi}`, 'Refazer', refazer, 4000);
 }
 export async function refazer() {
   await terminarFila();
   if (!atual) return;
   const numero = atual.historico.botoes.refazer;
-  if (numero !== null && (await desfazerMudanca(numero))) recado('Refeito.', null, null, 2500);
+  if (numero === null) return;
+  const foi = oQueFoi(numero);
+  if (await desfazerMudanca(numero)) recado(`Refeito${foi}`, null, null, 3000);
 }
 
 /** Quando a IA e a pessoa mudam o mesmo ponto: mostra os dois lados. Devolve true para ficar com o da pessoa. */

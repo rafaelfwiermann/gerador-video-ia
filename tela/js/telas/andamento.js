@@ -4,10 +4,12 @@ import { perguntar, recado } from '../avisos.js';
 import { abrir, aoConflitar, aoMudar, atual, fechar, mudar } from '../aberto.js';
 import { decidirConflito, ajustarPeca } from '../editor/acoes.js';
 import { botaoOuvir, campoDeTexto, conferirCampos } from '../editor/campos.js';
+import { retrato } from '../editor/abas/historia.js';
 import { cenaPorId } from '../editor/estado.js';
 import { trilhaDaFala } from '../editor/trilhas.js';
+import { ico } from '../icones.js';
 import { miniatura } from '../montado.js';
-import { desenharOnda } from '../ondas.js';
+import { desenharOnda, tocarSons } from '../ondas.js';
 import { limpa, posicaoDa } from '../palavras.js';
 import { pedir } from '../servidor.js';
 import { pararSom, tocarDoVideo } from '../som.js';
@@ -51,11 +53,12 @@ export async function telaAndamento(lugar, id) {
   }
   aoConflitar(decidirConflito);
   lugar.innerHTML = `<div class="and"><div class="and-topo"><div><h1></h1><p id="and-faz" role="status"></p></div><div class="and-acoes" id="and-ac"></div></div>
-    <ol class="fases"></ol><div id="and-falha"></div><div class="quadros"></div></div>`;
+    <ol class="fases"></ol><div id="and-falha"></div><div class="and-elenco" hidden></div><div class="quadros"></div></div>`;
   const quadros = $('.quadros', lugar);
   const editor = () => (location.hash = `#/video/${id}`);
   /** A tela já viu este vídeo sendo feito: só assim faz sentido levar ao editor quando acabar. */
   let viuFazendo = false;
+  let viva = true;
   let desenhadas = '';
 
   /** A IA mudou o roteiro enquanto a pessoa digitava, e a tela esperou ela terminar para mostrar. */
@@ -89,9 +92,51 @@ export async function telaAndamento(lugar, id) {
     if (certeza) await pedir('cancelar_geracao', { video: id, trabalho: t.id });
   }
 
+  /** Todas as falas seguidas, no tempo do vídeo, enquanto o resto fica pronto. */
+  let pararVozes = null;
+  function ouvirVozes(vozes) {
+    pararSom();
+    let calar = null;
+    let acabou = false;
+    const fim = Math.max(...vozes.map((x) => x.inicio + x.duracao));
+    let relogio = 0;
+    pararVozes = () => {
+      if (acabou) return;
+      acabou = true;
+      clearTimeout(relogio);
+      calar?.();
+      pararVozes = null;
+      pintar();
+    };
+    const minha = pararVozes;
+    void tocarSons(id, vozes, 0).then((f) => {
+      calar = f;
+      if (acabou) return void f();
+      relogio = setTimeout(minha, (fim + 0.2) * 1000);
+    }, minha);
+    pintar();
+  }
+
+  function pintarElenco(s) {
+    const no = $('.and-elenco', lugar);
+    const pessoas = atual.dados.personagens.filter((p) => p.papel !== 'narrador');
+    no.hidden = !pessoas.length || !atual.cenas.length || s.esperaLeitura;
+    if (no.hidden) return;
+    no.replaceChildren(
+      ...pessoas.map((p) => {
+        const um = el('div', 'elenco-i');
+        um.append(retrato(p), el('span', '', `<b>${esc(p.nome)}</b><small>${esc(p.jeito || p.aparencia)}</small>`));
+        return um;
+      }),
+    );
+    const onde = atual.cenas.find((c) => c.animacao?.lugar)?.animacao.lugar;
+    if (onde) no.append(el('p', 'dica and-lugar', esc(onde)));
+  }
+
   function pintar() {
-    if (!atual || atual.id !== id) return;
+    if (!viva || !atual || atual.id !== id) return;
     const s = situacao();
+    pintarElenco(s);
     const andando = s.escrevendo ?? s.fazendo;
     if (andando) viuFazendo = true;
     if (s.pronto && !andando && viuFazendo) {
@@ -120,6 +165,9 @@ export async function telaAndamento(lugar, id) {
     );
 
     const acoes = [];
+    const vozes = atual.montado.sons.filter((x) => x.id.startsWith('voz-'));
+    const todas = vozes.length > 0 && vozes.length === atual.cenas.flatMap((c) => c.falas).length;
+    if (todas) acoes.push(pararVozes ? botao('bt', `${ico('parar', 18)}Parar de ouvir`, () => pararVozes()) : botao('bt', `${ico('tocar', 18)}Ouvir a narração`, () => ouvirVozes(vozes)));
     if (andando) acoes.push(botao('bt-texto', 'Parar', () => cancelar(andando)));
     if (atual.cenas.length) acoes.push(botao('bt', 'Abrir no editor', editor));
     if (s.esperaLeitura) {
@@ -204,7 +252,10 @@ export async function telaAndamento(lugar, id) {
       }
       const som = atual.montado.sons.find((x) => x.id === `voz-${fala.id}`);
       const faixa = el('div', `q-som ${nome ? 't-fala' : 't-narr'}`);
-      const ouvir = botaoOuvir(`Ouvir a voz da cena ${i + 1}`, (fim) => tocarDoVideo(id, som.arquivo, fim));
+      const ouvir = botaoOuvir(`Ouvir a voz da cena ${i + 1}`, (fim) => {
+        pararVozes?.();
+        return tocarDoVideo(id, som.arquivo, fim);
+      });
       ouvir.disabled = !som;
       const onda = el('canvas');
       const pals = el('div', 'q-pals');
@@ -230,8 +281,10 @@ export async function telaAndamento(lugar, id) {
   quadros.addEventListener('focusout', () => setTimeout(() => quadros.isConnected && pintar(), 0));
   pintar();
   return () => {
+    viva = false;
     largar.forEach((f) => f());
     aoConflitar(async () => false);
+    pararVozes?.();
     pararSom();
     fechar();
   };
