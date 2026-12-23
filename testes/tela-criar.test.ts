@@ -51,6 +51,23 @@ test('de um tema ao vídeo pronto: lê, corrige e aprova o roteiro, e a tela lev
   assert.deepEqual(erros, []);
 });
 
+test('ir para outra tela enquanto Criar ainda carrega: ela não passa por cima', async (t) => {
+  const { pagina, erros } = await abrir(t);
+  await clicar(pagina, 'Meus vídeos');
+  await ate(pagina, "document.querySelector('.meus h1')", 'a lista');
+  // Segura uma das respostas que Criar espera e sai dela antes.
+  const solta = Promise.withResolvers<void>();
+  await pagina.setRequestInterception(true);
+  pagina.on('request', (r) => void (r.url().endsWith('/api/ler_configuracoes') ? solta.promise.then(() => r.continue()) : r.continue()));
+  await clicar(pagina, 'Criar');
+  await clicar(pagina, 'Meus vídeos');
+  await ate(pagina, "document.querySelector('.meus h1')", 'voltar para a lista');
+  solta.resolve();
+  await new Promise((ok) => setTimeout(ok, 700));
+  assert.deepEqual(await pagina.evaluate("[document.querySelector('.meus') !== null, document.querySelector('.criar') !== null]"), [true, false]);
+  assert.deepEqual(erros, []);
+});
+
 test('a IA muda o roteiro no instante do clique: nada é aprovado sem a pessoa ler', async (t) => {
   const { pagina, ia, unico, guarda } = await abrir(t);
   await clicarEm(pagina, '.tipo-v:nth-child(2)');

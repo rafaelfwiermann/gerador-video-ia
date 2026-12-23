@@ -50,7 +50,11 @@ function previaAnimada(tela) {
 export async function telaCriar(lugar) {
   document.title = 'Criar · Carretel';
   topo('criar');
+  const abrindo = el('div', 'vazio', '<p>Abrindo…</p>');
+  lugar.replaceChildren(abrindo);
   const [opcoes, ajustes] = await Promise.all([pedir('opcoes'), pedir('ler_configuracoes')]);
+  // A pessoa já foi para outra tela enquanto as respostas vinham: não desenhar por cima dela.
+  if (!abrindo.isConnected) return undefined;
   const padroes = ajustes.ok ? ajustes.dados.padroes : { tipo: 'historia_animada', formato: 'deitado', duracao: 60, estilo: 'documentario', conferirRoteiro: true };
   const vozes = opcoes.ok ? opcoes.dados.vozes : [];
   const vozPadrao = ajustes.ok ? ajustes.dados.preferencias.vozPadrao : null;
