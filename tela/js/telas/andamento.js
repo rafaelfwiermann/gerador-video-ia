@@ -58,7 +58,13 @@ export async function telaAndamento(lugar, id) {
   let viuFazendo = false;
   let desenhadas = '';
 
+  /** A IA mudou o roteiro enquanto a pessoa digitava, e a tela esperou ela terminar para mostrar. */
+  let naoVisto = false;
   async function aprovar() {
+    if (naoVisto) {
+      naoVisto = false;
+      return void recado('A IA mudou o roteiro enquanto você escrevia. Leia de novo e aprove.', null, null, 7000);
+    }
     const r = await mudar('aprovar', { oQue: 'roteiro' });
     if (!r.ok) recado(r.erro.mensagem, null, null, 7000);
     pintar();
@@ -216,7 +222,11 @@ export async function telaAndamento(lugar, id) {
     return no;
   }
 
-  const largar = [aoMudar('mudou', pintar), aoMudar('trabalho', pintar)];
+  const mudou = ({ novas }) => {
+    if (novas.some((m) => m.autor === 'ia') && quadros.contains(document.activeElement)) naoVisto = true;
+    pintar();
+  };
+  const largar = [aoMudar('mudou', mudou), aoMudar('trabalho', pintar)];
   quadros.addEventListener('focusout', () => setTimeout(() => quadros.isConnected && pintar(), 0));
   pintar();
   return () => {

@@ -147,6 +147,10 @@ export function mudar(operacao, corpo = {}, { onde = [], minha = '' } = {}) {
       if (r.ok || r.erro.codigo !== 'versao_velha') break;
       const lida = atual.versao;
       await atualizar();
+      // Aprovar vale só para o que a pessoa viu: nunca é repetido sozinho sobre uma versão nova.
+      if (operacao === 'aprovar') {
+        return { ok: false, erro: { codigo: 'mudou', mensagem: 'O vídeo mudou enquanto você lia. Confira o que mudou e aprove de novo.', dados: {} } };
+      }
       const deOutros = atual.historico.mudancas.filter((m) => m.versao > lida && m.autor !== 'programa');
       // O histórico corta listas longas em 12 pontos; nesse caso, na dúvida, pergunta.
       const noMesmo = deOutros.filter((m) => m.onde.length >= 12 || m.onde.some((o) => onde.some((x) => encosta(o, x))));
