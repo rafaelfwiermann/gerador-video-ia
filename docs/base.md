@@ -169,7 +169,7 @@ Nenhuma destas operações pede `video` ou `versaoLida`: valem para o programa t
 
 | Operação | Quem | Campos | Volta em `dados` |
 |---|---|---|---|
-| `ler_configuracoes` | todos | | `conexoes`, `preferencias`, `padroes`, `voz`, `podeGuardarChave` |
+| `ler_configuracoes` | todos | | `conexoes`, `preferencias`, `padroes`, `voz`, `podeGuardarChave`, `avisos` |
 | `salvar_chave` | só a pessoa | `conexao`, `chave` | `conexao` (já testada) |
 | `testar_conexao` | só a pessoa | `conexao` | `conexao` |
 | `apagar_chave` | só a pessoa | `conexao` | `conexao` |
@@ -200,6 +200,7 @@ Cada conexão vem assim:
 - `situacao`: `funcionando`, `sem_teste`, `sem_chave`, `no_limite`, `com_erro` ou `desligada`. Mostre `mensagem` junto.
 - `grupo`: `imagens` ou `escrita`. Mostre os grupos que vierem: um serviço novo (outra fonte, imagem ou vídeo com IA) aparece na lista sem mudar a tela, e só entra nela quando funcionar.
 - `chave` é `null` se não há chave. `final` são as 4 últimas letras e só vai para a tela, nunca para a IA. A chave inteira não volta em resposta nenhuma: o campo de colar começa sempre vazio.
+- `avisos` é uma lista de frases prontas para mostrar no alto da tela. Hoje avisa quando um arquivo de configurações estava estragado e a cópia foi usada. Vale até o programa ser desligado.
 - `podeGuardarChave: false` quer dizer que este computador não tem a proteção do Windows; esconda o campo da chave.
 - O aviso `configuracoes`, em `/eventos`, chega quando algo muda. Ele vem vazio: leia de novo.
 - As chaves ficam em `%LOCALAPPDATA%\GeradorDeVideo` (troque com `GERADOR_AJUSTES`; **use uma pasta provisória nos testes**), fechadas pela proteção do Windows para o usuário atual. Uma IA com acesso livre ao computador, rodando como o mesmo usuário, conseguiria abri-las por fora do programa.
