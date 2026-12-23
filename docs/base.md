@@ -73,7 +73,8 @@ previa.postMessage({ para: 'previa', pedido: 'experimentar', peca: 't1', estilo:
 
 | Na tela | Operação |
 |---|---|
-| Criar | `opcoes`, `criar_video`, `salvar_roteiro`, `gerar` (`vozes`) |
+| Criar | `opcoes`, `criar_do_tema`, `acompanhar_geracao`, `aprovar` (`roteiro`) |
+| Escrever o próprio roteiro | `criar_video`, `salvar_roteiro`, `produzir` |
 | Meus vídeos | `listar_videos`, `apagar_video` (vai para a lixeira) |
 | Trocar a fala | `alterar_cena` com `ajustes: [{"id":"f1","texto":"..."}]`, depois `gerar` (`vozes`) |
 | Mudar texto, tamanho, cor ou lugar | `alterar_cena` com `ajustes` |
@@ -107,7 +108,7 @@ Contrato fechado. "Etapa" diz em que PR cada uma chega; `GET /api` mostra as que
 | 1 | `mudar_cenario` | `cenas` (sem ele, todas as animadas), `lugar`, `hora`, `clima`, `cenario` | |
 | 1 | `corrigir_licenca` | `midia`, `licenca` (só o que muda) | `licenca` |
 | 1 | `tirar_midia` | `midia` | |
-| 2 | `criar_do_tema` (sem `video`) | `tema`, `tipo`, `duracao` (15 a 600 s), `formato`, `visual`, `narrador` (id de voz), `personagens`, `conferirRoteiro` (padrão `true`) | `video`, `trabalho` |
+| 2 | `criar_do_tema` (sem `video`) | `tema`, `tipo`, `duracao` (15 a 600 s), `formato`, `visual`, `narrador` (id de voz), `personagens`, `conferirRoteiro` (padrão `true`) | `video`, `trabalho`. Com `conferirRoteiro: false`, o resultado do trabalho traz `trabalhoSeguinte` |
 | 2 | `reescrever_roteiro` | `pedido` (o que mudar, em texto), `duracao` | `trabalho` |
 | 2 | `aprovar` com `oQue: "roteiro"` (só a pessoa) | | `aprovado`, `trabalho`: vozes, fotos e desenhos começam sozinhos |
 | 2 | `produzir` * | | `trabalho`: faz tudo que falta, na ordem |
@@ -129,7 +130,19 @@ Campos novos em peças que já existiam, todos por `alterar_cena`:
 - **Câmera:** `plano: "de_baixo"`. "Seguindo" é `movimento: "acompanha"`.
 - **Cenário da cena:** `lugar`, `hora` (`manha`, `tarde`, `noite`) e `clima` (`limpo`, `neve`, `vento`, `chuva`). `cenario` guarda o resto da descrição.
 - **Som:** `corte`, `duracao` e `atraso`. O `atraso` é do programa: mantém junto um som dividido.
+- **Cena de fotos:** `busca`, o texto que `produzir` usa para achar a foto (muda em `campos`).
 - **Foto (etapa 4):** `zoom`, de 1 a 3.
+
+### Criar com um clique
+
+1. `criar_do_tema` responde na hora, com o vídeo ainda vazio e o trabalho `roteiro` (cerca de 20 s para 30 s de vídeo).
+2. O roteiro pronto fica esperando o OK: `aprovado.roteiro` é `null` e nenhuma fala tem voz.
+3. `aprovar` com `oQue: "roteiro"` começa o trabalho `produzir`: vozes, fotos, desenhos. Mudar uma fala derruba o OK do roteiro, mas não para o que já anda.
+4. Foto que não se acha não derruba o resto: vira o aviso `sem_foto`.
+
+Se o roteiro falhar, o vídeo continua na lista, vazio; `reescrever_roteiro` tenta de novo. Se alguém mexer nas cenas enquanto ele é escrito, nada é trocado.
+
+Quem escreve é o Claude Code instalado no computador, com a conta em que a pessoa já entrou. Ele recebe só texto e devolve só texto: sem ferramentas, arquivos, MCP ou chave de API, e a resposta é conferida pelo formato em `programa/modelo/roteiro.ts`. Usa o limite do plano da pessoa. `GERADOR_MODELO` troca o modelo (padrão: `sonnet`) e `GERADOR_CLAUDE`, o caminho do programa.
 
 Em `ajustar_video`, um personagem enviado troca o antigo por inteiro. Para mudar um campo só, use `mudar_personagem`; para volume e mudo, `ajustar_trilha`.
 

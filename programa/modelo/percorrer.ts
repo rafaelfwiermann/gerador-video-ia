@@ -44,6 +44,10 @@ export const presos = (video: Video): Preso[] => video.cenas.flatMap(presosDaCen
 export const falas = (video: Video): { cena: Cena; fala: Fala }[] =>
   video.cenas.flatMap((cena) => cena.falas.map((fala) => ({ cena, fala })));
 
+/** Cenas que pediram uma foto e ainda não têm imagem nenhuma. */
+export const semFoto = (video: Video): Cena[] =>
+  video.cenas.filter((c) => c.tipo === 'imagens_reais' && c.busca !== '' && !c.elementos.some((e) => ['foto', 'video', 'html'].includes(e.tipo)));
+
 /** Todos os ids de peças do vídeo, para nenhum se repetir. */
 export function ids(video: Video): string[] {
   return [

@@ -220,7 +220,11 @@ export const Animacao = z.strictObject({
   bloco: Bloco.nullable().default(null),
 });
 
-export const CenaDeImagens = z.strictObject({ ...cenaBase, tipo: z.literal('imagens_reais') });
+export const CenaDeImagens = z.strictObject({
+  ...cenaBase,
+  tipo: z.literal('imagens_reais'),
+  busca: z.string().max(200).default('').describe('o que procurar para a foto desta cena, se ela ainda não tem uma'),
+});
 export const CenaAnimada = z.strictObject({
   ...cenaBase,
   tipo: z.literal('historia_animada'),
@@ -260,6 +264,7 @@ export const Video = z.strictObject({
   tema: z.string().max(2000).default(''),
   tipo: TipoDeVideo.describe('tipo das cenas novas; um vídeo pode misturar os dois'),
   formato: Formato,
+  duracaoAlvo: z.number().min(5).max(3600).nullable().default(null).describe('segundos pedidos ao criar; guia o roteiro, não corta nada'),
   visual: Visual.prefault({}),
   legenda: Legenda.prefault({}),
   musica: Musica.prefault({}),

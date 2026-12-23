@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { TestContext } from 'node:test';
 import { hyperframes } from '../programa/encaixes/hyperframes.ts';
-import { imagensDeMentira, palavrasDeMentira, quadrosDeMentira, vozDeMentira } from '../programa/encaixes/mentira.ts';
+import { escritorDeMentira, imagensDeMentira, palavrasDeMentira, quadrosDeMentira, vozDeMentira } from '../programa/encaixes/mentira.ts';
 import type { Encaixes } from '../programa/encaixes/tipos.ts';
 import { ErroDoPedido } from '../programa/erros.ts';
 import { Fila, type Trabalho } from '../programa/fila.ts';
@@ -74,6 +74,7 @@ const escrever = async (pasta: string, nome: string, bytes: Uint8Array) => {
 
 export function encaixesDeTeste(mudar: Partial<Encaixes> = {}): Encaixes {
   return {
+    escritor: escritorDeMentira,
     voz: { ...vozDeMentira, nome: 'voz séria', deMentira: false },
     palavras: { ...palavrasDeMentira, deMentira: false },
     imagens: imagensDeMentira,

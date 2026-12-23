@@ -6,6 +6,8 @@ export interface OpcoesDoProcesso {
   sinal?: AbortSignal | undefined;
   limiteMs?: number;
   ambiente?: NodeJS.ProcessEnv;
+  /** Texto entregue na entrada do programa. */
+  entrada?: string;
 }
 
 function encerrarComFilhos(pid: number): void {
@@ -20,19 +22,25 @@ function encerrarComFilhos(pid: number): void {
 }
 
 export function rodar(programa: string, args: string[], opcoes: OpcoesDoProcesso): Promise<{ saida: string; erros: string }> {
-  const { pasta, sinal, limiteMs = 120_000, ambiente = process.env } = opcoes;
+  const { pasta, sinal, limiteMs = 120_000, ambiente = process.env, entrada } = opcoes;
   return new Promise((pronto, falhou) => {
     sinal?.throwIfAborted();
     const p = spawn(programa, args, {
       cwd: pasta,
       env: ambiente,
-      stdio: ['ignore', 'pipe', 'pipe'],
+      stdio: ['pipe', 'pipe', 'pipe'],
       windowsHide: true,
       detached: process.platform !== 'win32',
     });
+    // Quem não lê a entrada pode fechá-la antes da hora; o resultado do programa é que vale.
+    p.stdin.on('error', () => {});
+    p.stdin.end(entrada ?? '');
     let saida = '';
     let erros = '';
     let motivo: Error | null = null;
+    // Sem isto, um acento cortado entre dois pedaços viraria lixo.
+    p.stdout.setEncoding('utf8');
+    p.stderr.setEncoding('utf8');
     const parar = (m: Error) => {
       motivo ??= m;
       if (p.pid !== undefined) encerrarComFilhos(p.pid);
@@ -40,8 +48,8 @@ export function rodar(programa: string, args: string[], opcoes: OpcoesDoProcesso
     const cancelar = () => parar(new DOMException('Cancelado', 'AbortError'));
     const relogio = setTimeout(() => parar(new Error(`Passou de ${limiteMs / 1000} segundos e foi interrompido.`)), limiteMs);
     sinal?.addEventListener('abort', cancelar, { once: true });
-    p.stdout.on('data', (d: Buffer) => (saida += d.toString()));
-    p.stderr.on('data', (d: Buffer) => (erros = (erros + d.toString()).slice(-20_000)));
+    p.stdout.on('data', (d: string) => (saida += d));
+    p.stderr.on('data', (d: string) => (erros = (erros + d).slice(-20_000)));
     p.on('error', (e) => (motivo ??= e));
     p.on('close', (codigo) => {
       clearTimeout(relogio);
