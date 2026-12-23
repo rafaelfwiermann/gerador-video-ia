@@ -69,7 +69,7 @@ function montarCena(video: Video, cena: Cena, inicio: number): CenaNoTempo {
 
   const pecas = presosDaCena(cena).map(({ id, nome, campo, ancora, atraso }): PecaNoTempo => {
     if (ancora.em === 'cena') {
-      return { id, nome, campo, instante: ancora.ponto === 'inicio' ? mil(inicio + atraso) : fim, preso: ancora, perdida: false };
+      return { id, nome, campo, instante: mil((ancora.ponto === 'inicio' ? inicio : fim) + atraso), preso: ancora, perdida: false };
     }
     const fala = falas.find((f) => f.id === ancora.fala);
     if (!fala) return { id, nome, campo, instante: mil(inicio), preso: ancora, perdida: true };
