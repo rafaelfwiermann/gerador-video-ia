@@ -57,6 +57,22 @@ test('o que a IA muda aparece na hora, sem parar o vídeo nem perder o ponto', a
   assert.deepEqual(erros, []);
 });
 
+test('se o motor se perde logo depois de uma troca, a imagem volta para o ponto da agulha', async (t) => {
+  const { pagina, erros, ia, gerar, guarda } = await abrirTela(t);
+  const { video } = (await ia('criar_exemplo', { qual: 'de_onde_vem_a_chuva' })).dados as { video: string };
+  await gerar(video, 'vozes');
+  await pagina.evaluate(`location.hash = '#/video/${video}'`);
+  await ate(pagina, `${PREVIA} && ${SEGUNDO} > 50`, 'a prévia abrir na primeira cena');
+  // Assim que a versão nova entra, o motor dela é levado para o começo por fora da tela.
+  await pagina.evaluate(`window.velha = ${PREVIA}; window.perdeu = false; (function olhar() {
+    const nova = ${PREVIA};
+    if (nova && nova !== window.velha) { nova.seek(0); window.perdeu = true; } else requestAnimationFrame(olhar);
+  })()`);
+  await ia('ajustar_video', { video, versaoLida: (await guarda.ler(video)).versao, tema: 'chuva' });
+  await ate(pagina, `window.perdeu && ${PREVIA}.currentTime > 0.5`, 'voltar ao ponto');
+  assert.deepEqual(erros, []);
+});
+
 test('lista: procura, muda o nome, manda para a lixeira e mostra o vídeo que não abriu', async (t) => {
   const { pagina, erros, ia, guarda } = await abrirTela(t);
   await clicar(pagina, 'Meus vídeos');
