@@ -63,6 +63,19 @@ test('na própria imagem: escolhe, edita o texto, arrasta, desfaz e refaz', asyn
   assert.deepEqual(erros, []);
 });
 
+test('o jeito de entrar mostrado é o que está no vídeo, também nos que a IA escolhe', async (t) => {
+  const { pagina, erros, ia, ler, peca, salvo, video } = await abrirChuva(t);
+  const jeito = "[...document.querySelectorAll('#lado .escolha')].find((e) => e.textContent.startsWith('Jeito'))?.querySelector('select')";
+  await clicarEm(pagina, '.area[data-id=titulo]');
+  for (const entrada of ['digita', 'conta']) {
+    await ia('alterar_cena', { video, versaoLida: (await ler()).versao, cena: 'mar-aberto', ajustes: [{ id: 'titulo', entrada }] });
+    await ate(pagina, `${jeito}?.value === '${entrada}'`, `mostrar ${entrada}`);
+  }
+  await pagina.evaluate(`(() => { const s = ${jeito}; s.value = 'sobe'; s.dispatchEvent(new Event('change')); })()`);
+  await salvo('voltar para sobe', async () => (await peca(0, 'titulo')).entrada === 'sobe');
+  assert.deepEqual(erros, []);
+});
+
 test('sair do vídeo no meio da digitação não perde o texto, nem a voz dele', async (t) => {
   const { pagina, erros, cena, peca, salvo, video } = await abrirChuva(t);
   // Outra mudança de endereço, sem clicar em nada: é o que o botão "voltar" do navegador faz.
