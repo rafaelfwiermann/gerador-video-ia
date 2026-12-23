@@ -8,16 +8,18 @@ export interface Preso {
   nome: string;
   campo: 'entra' | 'sai';
   ancora: Ancora;
+  /** segundos depois da âncora */
+  atraso: number;
   trocar: (nova: Ancora) => void;
 }
 
-type ComEntrada = { id: string; entra: Ancora; sai?: Ancora | null };
+type ComEntrada = { id: string; entra: Ancora; sai?: Ancora | null; atraso?: number };
 
 function presosDe(cena: Cena, alvo: ComEntrada, nome: string): Preso[] {
   const lista: Preso[] = [
-    { cena, id: alvo.id, nome, campo: 'entra', ancora: alvo.entra, trocar: (a) => (alvo.entra = a) },
+    { cena, id: alvo.id, nome, campo: 'entra', ancora: alvo.entra, atraso: alvo.atraso ?? 0, trocar: (a) => (alvo.entra = a) },
   ];
-  if (alvo.sai) lista.push({ cena, id: alvo.id, nome, campo: 'sai', ancora: alvo.sai, trocar: (a) => (alvo.sai = a) });
+  if (alvo.sai) lista.push({ cena, id: alvo.id, nome, campo: 'sai', ancora: alvo.sai, atraso: 0, trocar: (a) => (alvo.sai = a) });
   return lista;
 }
 

@@ -17,10 +17,12 @@ Os vídeos ficam em `videos/`, fora do Git. A variável `GERADOR_PASTA` troca o 
 
 1. **Um arquivo é a verdade:** `videos/<id>/video.json`. O HTML do HyperFrames é gerado dele a cada uso e nunca é editado, então remontar não apaga ajuste. Ao lado fica `video.copia.json`, usada sozinha se o primeiro ficar ilegível.
 2. **Ninguém digita segundos.** Tudo entra no começo ou no fim da cena, ou preso a uma palavra: `{"em":"palavra","fala":"f1","palavra":"sino","vez":1}`. Os instantes saem da voz (`programa/modelo/tempo.ts`).
-3. **Toda mudança leva `versaoLida`.** Se alguém mudou antes, ela é recusada (`versao_velha`) com a lista do que mudou.
+3. **Toda mudança leva `versaoLida`.** Se alguém mudou antes, ela é recusada (`versao_velha`) com a lista do que mudou. Voz ou desenho que ficou pronto não conta: quem edita durante a geração não é recusado. Só `aprovar` exige a versão exata.
 4. **Desfazer tira só uma mudança.** Se alguém mexeu no mesmo ponto depois, nada é desfeito e vem `conflito`. Mostre à pessoa e, se ela quiser, repita com `emConflito: "manter_posteriores"`. Desfazer um "desfazer" refaz.
 5. **Só a pessoa aprova.** A aprovação vale para aquele conteúdo; qualquer mudança a derruba. Sem ela não há MP4.
-6. **Toda resposta traz `proximo`:** o passo seguinte, em português, pronto para mostrar.
+6. **Nada é feito duas vezes.** Cada voz e cada desenho fica guardado pelo pedido que o gerou (texto, voz, ações, câmera, cenário, tempos). Voltou ao mesmo pedido, por desfazer ou por escrever igual, ele volta na mesma hora.
+7. **O desenho antigo fica na tela** até o novo ficar pronto, com um aviso na prévia. Só a aprovação e o MP4 exigem o novo.
+8. **Toda resposta traz `proximo`:** o passo seguinte, em português, pronto para mostrar.
 
 ## Como a tela conversa com o servidor
 
@@ -44,6 +46,10 @@ async function pedir(operacao, corpo) {
   return r.json(); // { ok, dados, proximo, imagens? } ou { ok: false, erro: { codigo, mensagem, dados }, proximo }
 }
 ```
+
+Em `ler_cena` e em `ler_video` com `completo`, cada fala traz `voz` e cada cena animada traz `desenho`: `pronta`, `antiga` (mudou depois; o desenho antigo segue tocando) ou `falta`.
+
+Pedir `gerar` de novo durante um trabalho devolve o mesmo trabalho se ele já cobre tudo; se a cena mudou, entra outro na fila e vale o último pedido.
 
 Quando chegar um aviso `video` com versão maior que a sua, leia o vídeo de novo: pode ter sido a IA ou o fim de uma gravação.
 
@@ -74,7 +80,9 @@ previa.postMessage({ para: 'previa', pedido: 'experimentar', peca: 't1', estilo:
 | Prender à palavra, com as palavras na linha do tempo | `linha_do_tempo`, `prender` |
 | Dividir, duplicar, apagar, mudar a ordem | `dividir_cena`, `duplicar_cena`, `apagar_cena`, `mover_cena` |
 | Trocar foto | `buscar_imagens`, `usar_imagem`, `alterar_cena` |
-| Sons, visual, legenda | `alterar_cena` (sons da cena), `ajustar_video` (volumes, música, estilo, legenda) |
+| Sons, visual, legenda | `alterar_cena` (sons da cena), `aparar_som`, `dividir_som`, `ajustar_trilha` (volume e mudo), `ajustar_video` (música, estilo, legenda) |
+| Elenco | `mudar_personagem` |
+| Lugar, hora e clima | `mudar_cenario` |
 | Pontos para arrumar | `verificar` (na hora) e `conferir_imagem` (mede a imagem, alguns segundos) |
 | Desfazer e histórico | `historico`, `desfazer` |
 | Conferir e gerar MP4 | `aprovar` (`voz` ou `video`), `gerar` (`mp4`), `acompanhar_geracao`, `cancelar_geracao` |
@@ -85,6 +93,45 @@ Botões de desfazer e refazer: `historico` devolve `botoes: { desfazer, refazer 
 `listar_videos` pode trazer `comProblema`: vídeos que não abriram, com o motivo. Mostre-os na lista; nunca os esconda.
 
 Para ter o que mostrar: `criar_exemplo` com `sino_da_padaria` ou `de_onde_vem_a_chuva`.
+
+## Operações da tela aprovada (#36)
+
+Contrato fechado. "Etapa" diz em que PR cada uma chega; `GET /api` mostra as que já existem no programa ligado. As que mudam o vídeo pedem também `video` e `versaoLida`; as marcadas com * pedem só `video`.
+
+| Etapa | Operação | Campos | Volta em `dados` |
+|---|---|---|---|
+| 1 | `mudar_personagem` | `personagem` e o que muda: `nome`, `voz`, `velocidade`, `volume`, `mudo`, `roupa`, `cor`, `jeito`, `aparencia` | `personagem` |
+| 1 | `ajustar_trilha` | `trilha` (`narracao`, `personagens`, `efeitos`, `musica` ou `personagem:ID`), `volume`, `mudo` | `mixagem` |
+| 1 | `aparar_som` | `cena`, `som`, `corte`, `duracao` (segundos dentro do arquivo; `null` vai até o fim) | |
+| 1 | `dividir_som` | `cena`, `som`, `em` (segundos desde o começo do trecho) | `somNovo` |
+| 1 | `mudar_cenario` | `cenas` (sem ele, todas as animadas), `lugar`, `hora`, `clima`, `cenario` | |
+| 1 | `corrigir_licenca` | `midia`, `licenca` (só o que muda) | `licenca` |
+| 1 | `tirar_midia` | `midia` | |
+| 2 | `criar_do_tema` (sem `video`) | `tema`, `tipo`, `duracao` (15 a 600 s), `formato`, `visual`, `narrador` (id de voz), `personagens`, `conferirRoteiro` (padrão `true`) | `video`, `trabalho` |
+| 2 | `reescrever_roteiro` | `pedido` (o que mudar, em texto), `duracao` | `trabalho` |
+| 2 | `aprovar` com `oQue: "roteiro"` (só a pessoa) | | `aprovado`, `trabalho`: vozes, fotos e desenhos começam sozinhos |
+| 2 | `produzir` * | | `trabalho`: faz tudo que falta, na ordem |
+| 3 | `copiar_video` * | `titulo` | `video` (o novo) |
+| 3 | `listar_lixeira` (sem `video`) | | `videos: [{ item, titulo, quando }]` |
+| 3 | `recuperar_video` (sem `video`) | `item` | `video` |
+| 3 | `exportar_legenda` * | `formato` (`srt` ou `vtt`) | `nome`, `texto` |
+| 3 | `exportar_creditos` * | | `nome`, `texto`, `faltam` |
+| 3 | `consertar_aviso` | `aviso` (o `id` que vem em `verificar`) | `feito`, `trabalho` se precisar gerar |
+| 3 | `aceitar_aviso` (só a pessoa) | `aviso`, `aceito` (padrão `true`) | |
+| 4 | `andamento` * | | `pecas: [{ tipo, cena, fala, estado, temAntiga, erro, faltaSegundos }]`, `faltaSegundos` |
+| 4 | `voltar_para` | `mudanca` (número do histórico) | |
+| 4 | `regravar_fala` * | `fala` | `trabalho` |
+| 4 | `ouvir_voz` (sem `video`) | `voz`, `texto` | `som` (WAV em base64) |
+
+Campos novos em peças que já existiam, todos por `alterar_cena`:
+
+- **Ação:** `expressao`, em texto livre (alegre, triste, surpreso...).
+- **Câmera:** `plano: "de_baixo"`. "Seguindo" é `movimento: "acompanha"`.
+- **Cenário da cena:** `lugar`, `hora` (`manha`, `tarde`, `noite`) e `clima` (`limpo`, `neve`, `vento`, `chuva`). `cenario` guarda o resto da descrição.
+- **Som:** `corte`, `duracao` e `atraso`. O `atraso` é do programa: mantém junto um som dividido.
+- **Foto (etapa 4):** `zoom`, de 1 a 3.
+
+Em `ajustar_video`, um personagem enviado troca o antigo por inteiro. Para mudar um campo só, use `mudar_personagem`; para volume e mudo, `ajustar_trilha`.
 
 ## Imagens reais (já ligada)
 
@@ -107,7 +154,7 @@ Os formatos estão em `programa/encaixes/tipos.ts`. Ligar uma peça real é escr
 |---|---|---|
 | Voz | apitos | texto, jeito, voz e velocidade; devolve um WAV |
 | Instante das palavras | conta de letras | o WAV e as palavras; devolve início e fim de cada uma, na mesma ordem |
-| Motor 3D | quadrados coloridos | a cena, com falas, ações e câmera já em segundos; devolve um bloco de vídeo sem voz, música ou legenda |
+| Motor 3D | quadrados coloridos | a cena, com lugar, hora, clima, aparência, expressão, falas, ações e câmera já em segundos; devolve um bloco de vídeo sem voz, música ou legenda |
 | MP4 final | desligado | a pasta montada; devolve o MP4 |
 
 Voz ou animação feita por peça de mentira impede a aprovação do vídeo. O campo `codigo` da cena animada é programa: a peça real precisa rodá-lo isolado, sem internet e só na pasta do trabalho.

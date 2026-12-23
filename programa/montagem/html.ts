@@ -76,9 +76,9 @@ function elemento(e: Elemento, animada: boolean, { video, cena, arquivo, entra }
 }
 
 /** Enquanto a animação não existe, a cena mostra o que vai acontecer e quando. */
-function porFazer(cena: Extract<Cena, { tipo: 'historia_animada' }>, entra: Ajuda['entra']): string {
+function porFazer(cena: Extract<Cena, { tipo: 'historia_animada' }>, entra: Ajuda['entra'], desde: number): string {
   const acoes = cena.animacao.acoes.slice(0, 8).map((a) => `<li style="${anima('aparece', 0.2, entra(a.id), 'linear')}">${esc(a.acao)}</li>`);
-  return `<div class="falta"><b>Animação por fazer</b><span>${esc(cena.animacao.cenario.slice(0, 160))}</span><ol>${acoes.join('')}</ol></div>`;
+  return `<div class="falta" style="${desde > 0 ? anima('aparece', 0.001, desde, 'linear') : ''}"><b>Animação por fazer</b><span>${esc([cena.animacao.lugar, cena.animacao.cenario].filter(Boolean).join('. ').slice(0, 160))}</span><ol>${acoes.join('')}</ol></div>`;
 }
 
 export interface Montagem {
@@ -119,8 +119,12 @@ export function montarHtml(video: Video): Montagem {
     let dentro = '';
     if (animada) {
       const { bloco } = cena.animacao;
-      if (bloco && blocoVale(video, cena)) filme(`bloco-${cena.id}`, bloco.arquivo, inicio, fim);
-      else dentro += porFazer(cena, entra);
+      const vale = blocoVale(video, cena);
+      const ate = bloco && !vale ? Math.min(fim, inicio + bloco.duracao) : fim;
+      if (bloco) filme(`bloco-${cena.id}`, bloco.arquivo, inicio, ate);
+      // O desenho antigo segue na tela até o novo ficar pronto. Se a cena cresceu, o resto dela mostra o que falta.
+      if (!bloco || ate < fim) dentro += porFazer(cena, entra, ate < fim ? ate - inicio : 0);
+      if (bloco && !vale) dentro += '<div class="antigo">Desenho antigo, falta refazer</div>';
     }
     for (const e of cena.elementos) {
       if (e.tipo === 'html') arquivosDoHtml(e.codigo).forEach(usar);
@@ -138,14 +142,18 @@ export function montarHtml(video: Video): Montagem {
 
     for (const f of noTempo.falas) {
       const fala = cena.falas.find((x) => x.id === f.id);
-      const trilha = video.personagens.find((p) => p.id === f.personagem)?.papel === 'narrador' ? 'narracao' : 'personagens';
+      const quem = video.personagens.find((p) => p.id === f.personagem);
+      const trilha = quem?.papel === 'narrador' ? 'narracao' : 'personagens';
+      const altura = volume(video.mixagem[trilha]) * (quem ? volume(quem) : 1);
       if (fala?.gravacao && gravacaoVale(video, fala)) {
-        som(`voz-${f.id}`, fala.gravacao.arquivo, f.inicio, f.fim, trilha === 'narracao' ? 3 : 4, volume(video.mixagem[trilha]));
+        som(`voz-${f.id}`, fala.gravacao.arquivo, f.inicio, f.fim, trilha === 'narracao' ? 3 : 4, altura);
       }
     }
     for (const s of cena.sons) {
       const de = inicio + entra(s.id);
-      som(s.id, arquivo(s.midia), de, de + (caminhos.get(s.midia)?.duracao ?? fim - de), 5, s.volume * volume(video.mixagem.efeitos));
+      const inteiro = caminhos.get(s.midia)?.duracao;
+      const dura = s.duracao ?? (inteiro ? inteiro - s.corte : fim - de);
+      som(s.id, arquivo(s.midia), de, de + dura, 5, s.volume * volume(video.mixagem.efeitos), s.corte ? ` data-media-start="${n3(s.corte)}"` : '');
     }
   });
 

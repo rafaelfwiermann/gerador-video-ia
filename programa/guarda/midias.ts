@@ -5,7 +5,7 @@ import { copyFile, mkdir, open, rename, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { ErroDoPedido } from '../erros.ts';
 import type { Midia } from '../modelo/esquema.ts';
-import { novoId } from './guarda.ts';
+import { novoId } from './ids.ts';
 
 const LIMITE = 2 * 1024 ** 3;
 
