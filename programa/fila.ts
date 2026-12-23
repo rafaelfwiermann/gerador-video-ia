@@ -1,6 +1,6 @@
 /** Trabalhos demorados. Rodam fora do pedido, para a tela e a IA nunca ficarem esperando presas. */
 import { EventEmitter } from 'node:events';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as esperar } from 'node:timers/promises';
@@ -36,7 +36,13 @@ const LEMBRAR = 200;
 export class Fila {
   readonly eventos = new EventEmitter<{ mudou: [Trabalho] }>();
   readonly #todos = new Map<string, Interno>();
+  readonly #pastaBase: string;
   readonly #rodando: Record<Faixa, number> = { pesada: 0, leve: 0 };
+
+  /** `pastaBase`: onde ficam as pastas provisórias. No mesmo disco dos vídeos, nada precisa ser copiado. */
+  constructor(pastaBase = tmpdir()) {
+    this.#pastaBase = pastaBase;
+  }
 
   adicionar(pedido: { video: string; tipo: string; faixa: Faixa }, fazer: Interno['fazer']): Trabalho {
     const dados: Trabalho = {
@@ -125,7 +131,8 @@ export class Fila {
     let pasta: string | null = null;
     let fim: Partial<Trabalho>;
     try {
-      pasta = await mkdtemp(join(tmpdir(), 'gerador-trabalho-'));
+      await mkdir(this.#pastaBase, { recursive: true });
+      pasta = await mkdtemp(join(this.#pastaBase, 'trabalho-'));
       const progresso = (fracao: number, texto: string) => {
         Object.assign(t.dados, { progresso: Math.max(0, Math.min(1, fracao)), texto });
         this.#avisar(t);

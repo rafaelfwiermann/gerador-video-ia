@@ -141,7 +141,16 @@ const Comparar = z.strictObject({
 const Html = z.strictObject({
   ...base,
   tipo: z.literal('html'),
-  codigo: z.string().min(1).max(100_000).describe('HTML e CSS, sem script e sem internet'),
+  codigo: z
+    .string()
+    .min(1)
+    .max(100_000)
+    .describe('HTML e CSS, sem script e sem internet. Anime com CSS e use as marcas: animation: x .4s both var(--sino)'),
+  itens: z
+    .array(z.strictObject({ id: Id, nome: z.string().regex(/^[a-z][a-z0-9-]{0,30}$/), entra: NoComeco }))
+    .max(40)
+    .default([])
+    .describe('marcas: cada nome vira uma variável CSS com o instante da palavra, como --sino'),
 });
 
 export const Elemento = z.discriminatedUnion('tipo', [Foto, VideoReal, Texto, Passos, Comparar, Html]);

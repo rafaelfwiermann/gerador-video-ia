@@ -3,19 +3,23 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=24.12.0" },
+  "engines": {
+    "node": ">=24.12.0"
+  },
   "scripts": {
     "conferir": "node scripts/conferir.mjs",
     "lint": "oxlint --deny-warnings",
     "tipos": "tsc",
-    "testes": "node --test \"testes/**/*.test.ts\""
+    "testes": "node --test --test-timeout=60000 --test-force-exit \"testes/**/*.test.ts\""
   },
   "dependencies": {
+    "hyperframes": "0.10.63",
     "zod": "4.6.7"
   },
   "devDependencies": {
     "@types/node": "26.6.12",
     "oxlint": "1.99.0",
+    "puppeteer-core": "25.19.0",
     "typescript": "7.1.2"
   }
 }

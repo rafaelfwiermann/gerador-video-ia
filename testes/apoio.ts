@@ -3,7 +3,8 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { TestContext } from 'node:test';
-import { imagensDeMentira, palavrasDeMentira, vozDeMentira } from '../programa/encaixes/mentira.ts';
+import { hyperframes } from '../programa/encaixes/hyperframes.ts';
+import { imagensDeMentira, palavrasDeMentira, quadrosDeMentira, vozDeMentira } from '../programa/encaixes/mentira.ts';
 import type { Encaixes } from '../programa/encaixes/tipos.ts';
 import { ErroDoPedido } from '../programa/erros.ts';
 import { Fila, type Trabalho } from '../programa/fila.ts';
@@ -84,6 +85,7 @@ export function encaixesDeTeste(mudar: Partial<Encaixes> = {}): Encaixes {
         duracao: pedido.duracao,
       }),
     },
+    quadros: quadrosDeMentira,
     exportador: null,
     ...mudar,
   };
@@ -112,3 +114,32 @@ export const recusa = (codigo: string, trecho?: RegExp) => (e: unknown) => {
   if (trecho) assert.match(e.message, trecho);
   return true;
 };
+
+/** Vídeo com uma foto e o texto "SINO" preso à palavra, já com voz. Usa o HyperFrames e o Chrome de verdade. */
+export async function comUmaCena(t: TestContext) {
+  const p = await programaDeTeste(t, encaixesDeTeste({ quadros: hyperframes(await pastaTemporaria(t)) }));
+  const { video } = (await p.ia('criar_video', { titulo: 'Teste', tipo: 'imagens_reais' })).dados as { video: string };
+  const [achada] = await imagensDeMentira.buscar({ texto: 'mar', quantos: 1 }, AbortSignal.timeout(1000));
+  await imagensDeMentira.baixar(achada ?? assert.fail(), {
+    pasta: join(p.guarda.pasta(video), 'entrada'),
+    sinal: AbortSignal.timeout(1000),
+    progresso: () => {},
+  });
+  const licenca = { nome: 'nossa', uso: 'proprio', autor: 'teste', fonte: 'teste' };
+  await p.ia('adicionar_midia', { video, versaoLida: 1, arquivo: 'entrada/imagem.png', id: 'ceu', nome: 'Céu', licenca });
+  await p.ia('criar_cena', {
+    video,
+    versaoLida: 2,
+    cena: {
+      id: 'c1',
+      tipo: 'imagens_reais',
+      falas: [{ id: 'f1', personagem: 'narrador', texto: 'O dia nasce e o sino toca bem alto na vila.' }],
+      elementos: [
+        { id: 'fundo', tipo: 'foto', midia: 'ceu', camera: 'parada' },
+        { id: 'faixa', tipo: 'texto', papel: 'titulo', texto: 'SINO', cor: '#ff0000', entra: { em: 'palavra', fala: 'f1', palavra: 'sino' } },
+      ],
+    },
+  });
+  await p.gerar(video, 'vozes');
+  return { ...p, video };
+}

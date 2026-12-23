@@ -1,5 +1,5 @@
-import { readFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { copyFile, mkdir, readFile } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
 import * as z from 'zod';
 import { ErroDoPedido } from '../erros.ts';
 import type { ContextoDoTrabalho, ImagemAchada } from '../encaixes/tipos.ts';
@@ -14,6 +14,7 @@ import { separar } from '../modelo/palavras.ts';
 import { falas } from '../modelo/percorrer.ts';
 import { blocoVale, pedidoDeAnimacao } from '../modelo/producao.ts';
 import { linhaDoTempo } from '../modelo/tempo.ts';
+import { prepararMontagem } from '../montagem/pasta.ts';
 import { duracaoDoWav } from '../som.ts';
 import { arquivosTrocados, problemas } from '../verificacao.ts';
 import { DoVideo, ParaMudar, proximoPasso, respostaDoVideo } from './comum.ts';
@@ -155,7 +156,21 @@ async function gerarMp4(ctx: Contexto, video: Video): Promise<Trabalho> {
   if (!ctx.encaixes.exportador) {
     throw new ErroDoPedido('falhou', 'A peça que gera o MP4 ainda não está ligada neste programa.', 'O vídeo continua salvo e aprovado; tente quando a peça for ligada.');
   }
-  throw new ErroDoPedido('falhou', 'A montagem do vídeo ainda não está ligada.', 'Ela entra na próxima parte da base.');
+  const { exportador } = ctx.encaixes;
+  return ctx.fila.adicionar({ video: video.id, tipo: 'mp4', faixa: 'pesada' }, async (trabalho) => {
+    // Pode ter esperado na fila: confere tudo de novo, inclusive se os arquivos são os que a pessoa viu.
+    const hoje = await ctx.guarda.ler(video.id);
+    await conferirParaMp4(ctx, hoje);
+    const montagem = join(trabalho.pasta, 'montagem');
+    await prepararMontagem(ctx.guarda, hoje, montagem);
+    const { arquivo } = await exportador.exportar({ montagem }, trabalho);
+    trabalho.sinal.throwIfAborted();
+    const nome = `exportados/${hoje.id}-v${hoje.versao}.mp4`;
+    const destino = join(ctx.guarda.pasta(hoje.id), nome);
+    await mkdir(dirname(destino), { recursive: true });
+    await copyFile(arquivo, destino);
+    return { arquivo: nome, versao: hoje.versao };
+  });
 }
 
 /* ---------- imagens achadas: lembradas até alguém escolher ---------- */

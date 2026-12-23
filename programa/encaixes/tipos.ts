@@ -83,9 +83,28 @@ export interface Motor3D extends Peca {
   animar(pedido: PedidoDeAnimacao, ctx: ContextoDoTrabalho): Promise<{ arquivo: string; duracao: number }>;
 }
 
+export interface PedidoDeQuadros {
+  /** Pasta com index.html e tudo o que ele usa. */
+  montagem: string;
+  instantes: number[];
+}
+export interface ProblemaVisual {
+  codigo: string;
+  texto: string;
+  /** id da peça na página, se o conferidor souber */
+  seletor: string | null;
+  instante: number | null;
+}
+export interface Fotografo extends Peca {
+  /** Uma imagem por instante, na mesma ordem. Com mais de uma, traz também folhas com todas. */
+  fotografar(pedido: PedidoDeQuadros, ctx: ContextoDoTrabalho): Promise<{ quadros: string[]; folhas: string[] }>;
+  /** Mede texto cortado, coisas fora da tela e contraste. */
+  conferir(pedido: PedidoDeQuadros, ctx: ContextoDoTrabalho): Promise<ProblemaVisual[]>;
+}
+
 export interface Exportador extends Peca {
-  /** Gera o MP4 final a partir da pasta do vídeo. Só é chamado com a aprovação da pessoa registrada. */
-  exportar(pedido: { pastaDoVideo: string; html: string }, ctx: ContextoDoTrabalho): Promise<{ arquivo: string }>;
+  /** Gera o MP4 final a partir da montagem. Só é chamado com a aprovação da pessoa registrada. */
+  exportar(pedido: { montagem: string }, ctx: ContextoDoTrabalho): Promise<{ arquivo: string }>;
 }
 
 export interface Encaixes {
@@ -93,5 +112,6 @@ export interface Encaixes {
   palavras: MedidorDePalavras;
   imagens: BuscaDeImagens;
   motor3d: Motor3D;
+  quadros: Fotografo;
   exportador: Exportador | null;
 }

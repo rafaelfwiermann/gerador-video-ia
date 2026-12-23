@@ -1,5 +1,6 @@
 /** Guarda os vídeos em disco: uma pasta por vídeo, uma versão por mudança e o histórico de quem mudou o quê. */
 import { randomBytes } from 'node:crypto';
+import { EventEmitter } from 'node:events';
 import { mkdir, readdir, rename } from 'node:fs/promises';
 import { join } from 'node:path';
 import * as z from 'zod';
@@ -66,6 +67,7 @@ const naoDa = (motivo: string) => new ErroDoPedido('invalido', motivo, 'Use hist
 
 export class Guarda {
   readonly raiz: string;
+  readonly eventos = new EventEmitter<{ mudou: [{ video: string; versao: number; autor: Autor; descricao: string }] }>();
   readonly #filas = new Map<string, Promise<unknown>>();
 
   constructor(raiz: string) {
@@ -298,6 +300,7 @@ export class Guarda {
     await gravarInteiro(join(this.pasta(video.id), 'video.json'), texto);
     // A mudança já está salva: falhar a cópia não pode virar "não salvou".
     await gravarInteiro(join(this.pasta(video.id), COPIA), texto).catch((erro: unknown) => console.error('[guarda] cópia:', erro));
+    this.eventos.emit('mudou', { video: video.id, versao: video.versao, autor: m.autor, descricao: m.descricao });
   }
 
   async #mudancas(id: string): Promise<Mudanca[]> {

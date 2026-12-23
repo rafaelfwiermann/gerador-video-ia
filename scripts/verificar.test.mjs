@@ -46,3 +46,11 @@ test('acha e-mail e caminho com usuário', () => {
   assert.equal(mensagens({ 'a.md': `${email}\n${windows}\n${unix}\n` }).length, 3);
   assert.deepEqual(mensagens({ 'a.md': 'npm i hyperframes@0.10.63 e x@users.noreply.github.com\n' }), []);
 });
+
+test('só a licença das letras pode ter o e-mail do autor', () => {
+  const texto = `Copyright autor${'@'}letras.org\n`;
+  const com = (caminho) => verificar(new Map([[caminho, { tamanho: 10, texto }]])).length;
+  assert.equal(com('programa/montagem/fontes/OFL-letra.txt'), 0);
+  assert.equal(com('programa/montagem/fontes/outro.txt'), 1);
+  assert.equal(com('OFL-letra.txt'), 1);
+});

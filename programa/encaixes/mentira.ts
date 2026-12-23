@@ -6,7 +6,7 @@ import { impressao } from '../modelo/impressao.ts';
 import { estimar } from '../modelo/palavras.ts';
 import { rodar } from '../processo.ts';
 import { onda, wav } from '../som.ts';
-import type { BuscaDeImagens, MedidorDePalavras, Motor3D, MotorDeVoz } from './tipos.ts';
+import type { BuscaDeImagens, Fotografo, MedidorDePalavras, Motor3D, MotorDeVoz } from './tipos.ts';
 
 const VOZES = [
   { id: 'calma', nome: 'Voz de teste calma', jeito: 'só um apito grave', tom: 150 },
@@ -93,6 +93,22 @@ export const imagensDeMentira: BuscaDeImagens = {
     await writeFile(arquivo, desenhar(imagem.ref, imagem.largura, imagem.altura));
     return { arquivo };
   },
+};
+
+export const quadrosDeMentira: Fotografo = {
+  nome: 'quadros de teste',
+  deMentira: true,
+  async fotografar({ instantes }, ctx) {
+    const quadros = await Promise.all(
+      instantes.map(async (t, i) => {
+        const arquivo = join(ctx.pasta, `quadro-${i}.png`);
+        await writeFile(arquivo, desenhar(impressao(t), 64, 36));
+        return arquivo;
+      }),
+    );
+    return { quadros, folhas: quadros.slice(0, 1) };
+  },
+  conferir: async () => [],
 };
 
 /** Vídeo de blocos coloridos. Cada ação acende um quadrado no instante da palavra. Precisa do FFmpeg. */
