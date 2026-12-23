@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { OPERACOES } from '../programa/operacoes/index.ts';
 import { abrirTela, ate, clicar } from './tela-apoio.ts';
 
 const PREVIA = "document.querySelector('.caixa-palco hyperframes-player:not(.atras)')";
@@ -78,14 +79,36 @@ test('lista: procura, muda o nome, manda para a lixeira e mostra o vídeo que n�
 
   await clicar(pagina, 'Mais ações para Café e sono');
   await clicar(pagina, 'Apagar');
+  // Quando o programa sabe trazer de volta, a tela não pergunta: apaga e oferece "Desfazer".
+  const daParaVoltar = OPERACOES.some((o) => o.nome === 'recuperar_video');
+  if (!daParaVoltar) await clicar(pagina, 'Apagar', 'dialog');
   await ate(pagina, "document.querySelectorAll('.fita').length === 0", 'sair da lista');
-  await clicar(pagina, 'Desfazer', '#recados');
-  await ate(pagina, "document.querySelectorAll('.fita').length === 1", 'voltar da lixeira');
-  await clicar(pagina, 'Mais ações para Café e sono');
-  await clicar(pagina, 'Apagar');
-  await ate(pagina, "document.querySelectorAll('.fita').length === 0", 'sair de novo');
   assert.deepEqual((await guarda.listar()).map((v) => v.titulo), ['Rios que voam']);
+  if (daParaVoltar) {
+    await clicar(pagina, 'Desfazer', '#recados');
+    await ate(pagina, "document.querySelector('.fita h2')?.textContent === 'Café e sono'", 'voltar da lixeira');
+    assert.equal((await guarda.listar()).length, 2);
+  }
   assert.deepEqual(erros, []);
+});
+
+test('lista: um aviso que chega com o menu aberto não joga fora o nome que a pessoa digita', async (t) => {
+  const { pagina, ia, guarda } = await abrirTela(t);
+  const { video } = (await ia('criar_video', { titulo: 'Um', tipo: 'imagens_reais' })).dados as { video: string };
+  await ate(pagina, "document.querySelector('.fita h2')?.textContent === 'Um'", 'o vídeo aparecer');
+  await clicar(pagina, 'Mais ações para Um');
+  await ia('ajustar_video', { video, versaoLida: 1, tema: 'rios' });
+  // Mais do que a tela espera para ler a lista de novo.
+  await new Promise((ok) => setTimeout(ok, 900));
+  await clicar(pagina, 'Mudar o nome');
+  await ia('ajustar_video', { video, versaoLida: 2, tema: 'mares' });
+  await pagina.keyboard.type('Nome novo', { delay: 100 });
+  await pagina.keyboard.press('Enter');
+  await ate(pagina, "document.querySelector('#recados').textContent.includes('Nome mudado')", 'salvar o nome');
+  assert.equal((await guarda.ler(video)).titulo, 'Nome novo');
+  // O que chegou no meio aparece depois.
+  await ia('criar_video', { titulo: 'Dois', tipo: 'imagens_reais' });
+  await ate(pagina, "document.querySelectorAll('.fita').length === 2", 'a lista voltar a acompanhar');
 });
 
 test('60 cenas: abre rápido, a tira responde e a prévia toca', async (t) => {
