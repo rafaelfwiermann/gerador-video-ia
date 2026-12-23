@@ -27,7 +27,10 @@ test('MP4 de verdade: só com aprovação, na palavra certa, com som, e igual qu
   const versao = (await p.guarda.ler(video)).versao;
   await assert.rejects(p.gerar(video, 'mp4'), recusa('sem_aprovacao'));
 
-  // A aprovação é do próprio teste, sobre um vídeo que só existe aqui.
+  // A aprovação é do próprio teste, sobre um vídeo que só existe aqui: só da pessoa e só da versão exata.
+  await assert.rejects(p.ia('aprovar', { video, versaoLida: versao, oQue: 'video' }), recusa('nao_permitido'));
+  await assert.rejects(p.pessoa('aprovar', { video, versaoLida: versao - 1, oQue: 'video' }), recusa('versao_velha'));
+  await assert.rejects(p.gerar(video, 'mp4'), recusa('sem_aprovacao'));
   await p.pessoa('aprovar', { video, versaoLida: versao, oQue: 'video' });
   const exportar = async () => {
     const { dados } = await p.pessoa('gerar', { video, oQue: 'mp4' });
@@ -50,4 +53,7 @@ test('MP4 de verdade: só com aprovação, na palavra certa, com som, e igual qu
   assert.ok(Math.abs(ganhoPara(erros) ?? 99) < 1.5, erros.slice(-300));
 
   assert.equal(await quadros(await exportar()), antes, 'a segunda exportação tem os mesmos quadros');
+
+  await p.ia('ajustar_video', { video, versaoLida: versao, titulo: 'Mudou depois' });
+  await assert.rejects(p.gerar(video, 'mp4'), recusa('sem_aprovacao'), 'qualquer mudança derruba a aprovação');
 });
