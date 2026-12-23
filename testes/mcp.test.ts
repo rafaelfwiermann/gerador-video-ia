@@ -134,7 +134,11 @@ test('três cliques ao mesmo tempo ligam um programa só', async (t) => {
   });
   assert.ok(await esperarLigado(pasta));
   // Os dois que sobram terminam sozinhos; o dono só termina quando mandam desligar.
-  await Promise.race([cliques[0], cliques[1], cliques[2]]);
+  // Espera os dois: um clique atrasado, com o programa já desligado, ligaria outro que ninguém desliga.
+  await new Promise<void>((ok) => {
+    let sairam = 0;
+    for (const c of cliques) void c.then(() => ++sairam === 2 && ok());
+  });
   await promisify(execFile)(process.execPath, ['programa/servidor/ligar.ts', '--desligar'], { env: opcoes.env });
   const saidas = await Promise.all(cliques);
   assert.deepEqual([saidas.filter((s) => s.includes('Programa ligado')).length, saidas.filter((s) => s.includes('já estava ligado')).length], [1, 2]);

@@ -51,6 +51,60 @@ test('de um tema ao vídeo pronto: lê, corrige e aprova o roteiro, e a tela lev
   assert.deepEqual(erros, []);
 });
 
+test('ir para outra tela enquanto Criar ainda carrega: ela não passa por cima', async (t) => {
+  const { pagina, erros } = await abrir(t);
+  await clicar(pagina, 'Meus vídeos');
+  await ate(pagina, "document.querySelector('.meus h1')", 'a lista');
+  // Segura uma das respostas que Criar espera e sai dela antes.
+  const solta = Promise.withResolvers<void>();
+  await pagina.setRequestInterception(true);
+  pagina.on('request', (r) => void (r.url().endsWith('/api/ler_configuracoes') ? solta.promise.then(() => r.continue()) : r.continue()));
+  await clicar(pagina, 'Criar');
+  await clicar(pagina, 'Meus vídeos');
+  await ate(pagina, "document.querySelector('.meus h1')", 'voltar para a lista');
+  solta.resolve();
+  await new Promise((ok) => setTimeout(ok, 700));
+  assert.deepEqual(await pagina.evaluate("[document.querySelector('.meus') !== null, document.querySelector('.criar') !== null]"), [true, false]);
+  assert.deepEqual(erros, []);
+});
+
+test('a IA muda o roteiro no instante do clique: nada é aprovado sem a pessoa ler', async (t) => {
+  const { pagina, ia, unico, guarda } = await abrir(t);
+  await clicarEm(pagina, '.tipo-v:nth-child(2)');
+  await digitar(pagina, '#tema', 'por que o céu é azul');
+  await clicar(pagina, 'Criar vídeo');
+  await ate(pagina, "document.querySelectorAll('.q-fala textarea').length > 1", 'o roteiro para ler');
+  const v = await unico();
+  const fala = v.cenas[0]?.falas[0] ?? assert.fail();
+
+  // Segura o pedido de aprovação e, nesse meio-tempo, a IA troca uma fala.
+  await pagina.setRequestInterception(true);
+  let pedidos = 0;
+  pagina.on('request', (r) => {
+    if (!r.url().endsWith('/api/aprovar') || ++pedidos > 1) return void r.continue();
+    return void ia('alterar_cena', { video: v.id, versaoLida: v.versao, cena: v.cenas[0]?.id, ajustes: [{ id: fala.id, texto: 'A pessoa não leu isto.' }] }).then(() => r.continue());
+  });
+  await clicar(pagina, 'Aprovar e gravar a voz');
+  await ate(pagina, "document.querySelector('#recados').textContent.includes('mudou enquanto você lia')", 'explicar');
+  await ate(pagina, "document.querySelector('.q-fala textarea')?.value === 'A pessoa não leu isto.'", 'mostrar o texto novo');
+  const hoje = await guarda.ler(v.id);
+  assert.equal(pedidos, 1, 'a tela não aprova de novo sozinha');
+  assert.ok(hoje.cenas.every((c) => c.falas.every((f) => f.gravacao === null)), 'nenhuma voz começou');
+
+  // Enquanto a pessoa digita em uma fala, a IA muda outra: a tela só mostra depois, e por isso não aprova direto.
+  await digitar(pagina, '.q-fala textarea', 'Escrito pela pessoa.');
+  const outra = hoje.cenas[1]?.falas[0] ?? assert.fail();
+  await ia('alterar_cena', { video: v.id, versaoLida: hoje.versao, cena: hoje.cenas[1]?.id, ajustes: [{ id: outra.id, texto: 'Outra que ela não leu.' }] });
+  await new Promise((ok) => setTimeout(ok, 700));
+  await clicar(pagina, 'Aprovar e gravar a voz');
+  await ate(pagina, "document.querySelector('#recados').textContent.includes('enquanto você escrevia')", 'pedir para ler');
+  await ate(pagina, "[...document.querySelectorAll('.q-fala textarea')].map((c) => c.value).slice(0, 2).join('|') === 'Escrito pela pessoa.|Outra que ela não leu.'", 'mostrar as duas');
+  assert.equal(pedidos, 1);
+
+  await clicar(pagina, 'Aprovar e gravar a voz');
+  await ate(pagina, `location.hash === '#/video/${v.id}'`, 'aprovar depois de ler', 25_000);
+});
+
 test('sem parar no roteiro: uma ideia pronta vira história animada com um clique', async (t) => {
   const { pagina, erros, unico, guarda } = await abrir(t);
   await pagina.evaluate("document.querySelector('#parar').click()");

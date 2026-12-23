@@ -4,6 +4,7 @@
  */
 import { $, $$, FORMATOS, botao, el, emSegundos, esc, limitar, tempo } from '../base.js';
 import { atual } from '../aberto.js';
+import { recado } from '../avisos.js';
 import { nomeDaPeca, nomeDoSom } from '../descrever.js';
 import { ico } from '../icones.js';
 import { miniatura } from '../montado.js';
@@ -13,6 +14,7 @@ import {
   ajustarCena,
   ajustarPeca,
   apagarCena,
+  apagarFala,
   apagarPeca,
   apagarSom,
   apararSom,
@@ -25,7 +27,7 @@ import {
   pontoMaisPerto,
   prender,
 } from './acoes.js';
-import { cenaAtual, cenaEm, ed, nomeDaCena, pecaEscolhida, pecasDaCena, selecionar, somEscolhido } from './estado.js';
+import { cenaAtual, cenaEm, cenaPorId, ed, nomeDaCena, pecaEscolhida, pecasDaCena, selecionar, somEscolhido } from './estado.js';
 import { abrirNovaCena } from './nova-cena.js';
 import { arrastarOrdem, irParaCena, marcarEscolhida, teclaDeCena } from './tira.js';
 import { sonsDaTrilha, tempoDoSom, trilhaDaFala, trilhas } from './trilhas.js';
@@ -44,11 +46,16 @@ export function dividirEscolhido() {
   const som = somEscolhido();
   if (!som) return dividirNaAgulha();
   const noTempo = atual.linha.cenas.find((c) => c.id === ed.sel.cena);
-  return dividirSom(ed.sel.cena, som.id, Math.round((ed.previa.tempo - tempoDoSom(noTempo, som).inicio) * 1000) / 1000);
+  const { inicio, duracao } = tempoDoSom(noTempo, som);
+  const em = Math.round((ed.previa.tempo - inicio) * 1000) / 1000;
+  if (em < 0.1 || em > duracao - 0.1) return recado('Leve a agulha para dentro do som e divida de novo.');
+  return dividirSom(ed.sel.cena, som.id, em);
 }
 export function apagarEscolhido() {
   const { sel } = ed;
   if (sel?.tipo === 'som') return apagarSom(sel.cena, sel.id);
+  // Só a fala: sem isto, apagar levaria a cena inteira, com as outras falas junto.
+  if (sel?.tipo === 'fala') return apagarFala(cenaPorId(sel.cena), sel.id);
   const peca = pecaEscolhida();
   if (peca) return apagarPeca(sel.cena, peca.id, nomeDaPeca(peca, atual.dados.midias));
   return sel ? apagarCena(sel.cena) : null;
