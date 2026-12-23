@@ -29,7 +29,7 @@ const CenaDeHistoria = z.strictObject({
   titulo: Curto,
   falas: Falas,
   lugar: Curto,
-  hora: z.enum(['manha', 'tarde', 'noite']),
+  hora: z.enum(['manha', 'tarde', 'entardecer', 'noite']),
   clima: z.enum(['limpo', 'neve', 'vento', 'chuva']),
   cenario: z.string().max(600).describe('o que se vê no lugar'),
   acoes: z

@@ -1,361 +1,311 @@
-"""Monta uma cena sozinho, a partir das falas, acoes, camera e lugar. Tudo comeca no instante da palavra."""
-import re
-import unicodedata
-from math import pi, sin
+"""Monta a cena: quem fica onde, o que passa de mao em mao, o sino, a bola de neve, o clima e a camera.
+
+So recebe itens do catalogo, ja conferidos. Tudo comeca no instante da palavra.
+"""
+from itertools import permutations
+from math import exp, pi, sin
 
 import numpy as np
-from engine.animation import walk
+from atuacao import Ator, atuar, balanco_da_sineta
 from engine.camera import Shot
-from engine.characters import CharacterSpec, pose
-from engine.core import V, ease, lerp, rot, sat
+from engine.core import V, ease, lerp, roll, rot, unit, up
 from engine.scene import Scene
-from lugares import Lugar, balancar_sino
+from formas import bola, cor, mola
+from lugares import LUGARES
+from objetos import ALTURA_DO_SINO, NA_MAO, baguete, bola_neve, corda, ondas, poeira, ponta_do_badalo, poste_do_sino, restos_da_bola, sineta, sino, torroes
+
+ESPACO, RAIO = 2.2, 1.55
+LUZ = dict(manha="lembranca", tarde="sol", entardecer="dusk", noite="night")
 
 
-def simples(texto):
-    """Sem acento e em minusculas, para comparar palavras."""
-    return "".join(c for c in unicodedata.normalize("NFD", str(texto).lower()) if unicodedata.category(c) != "Mn")
+def em_ordem(elenco, acoes):
+    """Quem toca o sino fica a direita, quem sai da bola fica a esquerda, e quem troca objeto fica lado a lado."""
+    def de(*nomes):
+        return {a["personagem"] for a in acoes if a["nome"] in nomes}
+
+    direita, esquerda = de("toca_sino", "sino_preso"), de("bola_estoura")
+    pares = [(a["personagem"], a["para"]) for a in acoes if a["nome"] == "entrega" and a["para"]]
+    ids = [p["id"] for p in elenco]
+
+    def custo(ordem):
+        lugar = {ids[n]: i for i, n in enumerate(ordem)}
+        fora = sum(len(ids) - 1 - lugar[i] for i in direita if i in lugar) + sum(lugar[i] for i in esquerda if i in lugar)
+        longe = sum(abs(lugar[a] - lugar[b]) - 1 for a, b in pares if a in lugar and b in lugar)
+        return 10 * fora + 5 * longe + sum(abs(n - i) for i, n in enumerate(ordem)) * 0.01
+
+    return [elenco[n] for n in min(permutations(range(len(elenco))), key=custo)]
 
 
-# Do mais especifico para o mais geral: vale o primeiro que aparecer no texto da acao.
-GESTOS = (
-    ("sai", r"\bsai\b|vai embora|foge|\bparte\b"),
-    ("chega", r"\bentra\b|chega|\bvem\b|\bvolta\b|\banda|\bcorre|caminha|aproxima|passeia"),
-    ("susto", r"susto|assusta|espanta|surpre|\bpula para tras|arregala"),
-    ("festa", r"\bpula|comemora|danca|festeja|vibra|de alegria"),
-    ("medo", r"\btreme|medo|\bfrio|apavora|esconde"),
-    ("ri", r"\bri\b|risada|gargalha|sorri"),
-    ("triste", r"chora|triste|abaixa a cabeca|desanima|suspira"),
-    ("acena", r"acena|\bcumprimenta|da tchau|\bchama\b"),
-    ("aponta", r"aponta|mostra|indica"),
-    ("toca", r"\btoca|\bpuxa|empurra|\bpega|cutuca|aperta|abre|bate|segura|acende|liga\b"),
-    ("bravo", r"\bbrav|irrita|cruza os bracos|reclama|briga"),
-    ("pensa", r"\bpensa|\bcoca|duvida|desconfia"),
-    ("dorme", r"dorme|cochila|fecha os olhos|boceja"),
-    ("olha", r"\bolha|encara|observa|procura|espia|\bve\b"),
-)
-CARAS = (
-    ("surprised", r"surpres|susto|assust|espant|pasm|admirad"),
-    ("sad", r"trist|medo|medros|preocup|chor|apavor|desesper"),
-    ("determined", r"brav|irrita|determin|corajos|confiant|firme"),
-    ("squint", r"desconfi|esforc|dor\b"),
-    ("blink", r"dormi|sono|olhos fechados|calm[ao] demais"),
-    ("smile", r"alegr|feliz|sorr|contente|risonh|curios|orgulh|satisfeit"),
-)
-CARA_DO_GESTO = dict(susto="surprised", festa="smile", medo="sad", ri="smile", triste="sad", bravo="determined", pensa="squint", dorme="blink", acena="smile")
-DURACAO = dict(chega=2.0, sai=2.0, susto=1.1, acena=1.6, aponta=1.8, toca=1.4)
+class CenaPronta:
+    def __init__(self, pedido, aspecto):
+        self.pedido, self.neve = pedido, pedido["neve"]
+        acoes = sorted(pedido["acoes"], key=lambda a: a["entra"])
+        agem = {a["personagem"] for a in acoes}
+        # O narrador so aparece se tiver uma acao.
+        elenco = em_ordem([p for p in pedido["personagens"] if not p["narra"] or p["id"] in agem][:6], acoes)
+        ids = [p["id"] for p in elenco]
+        bolas = [a for a in acoes if a["nome"].startswith("bola_")]
+        de_dentro = next((a["personagem"] for a in bolas if a["nome"] == "bola_estoura" and a["personagem"] in ids), None)
+        # A bola ocupa um lugar a esquerda, a nao ser que alguem saia de dentro dela.
+        vagas = len(elenco) + (1 if bolas and de_dentro is None else 0)
+        primeiro = -(vagas - 1) / 2 * ESPACO
+        folga = 0.55 if bolas else 0.0
+        xs = [primeiro + i * ESPACO + folga * (i > 0) for i in range(vagas)]
+        self.atores = [Ator(p, x, pedido) for p, x in zip(elenco, xs[vagas - len(elenco) :])]
+        self.largura = xs[-1] - xs[0] if xs else 0.0
+        # Logo depois da borda do quadro aberto: por onde se entra e sai.
+        self.beira = max((3.05 if pedido["sino"] else 2.7 if pedido["lugar"] == "padaria" else PLANOS["geral"][1]) * aspecto, self.largura / 2 + 1.35) + 0.75
 
-ROUPAS = ("#2f7f9e", "#c8553d", "#6b8f3f", "#8a5a9e", "#d08a2e")
-ESTILOS = ("swept", "knit")
-LUZ = dict(manha="dawn", tarde="noon", noite="night")
+        self.bola = None
+        if bolas:
+            estoura = next((a["entra"] for a in bolas if a["nome"] == "bola_estoura"), None)
+            chega = next((a["entra"] for a in bolas if a["nome"] == "bola_chega"), None)
+            parou = chega if chega is not None else estoura - 1.3
+            if estoura is not None and estoura < parou + 0.35:
+                parou = estoura - 0.9
+            self.bola = dict(parou=parou, estoura=estoura, x=xs[0], quem=next((a for a in self.atores if a.id == de_dentro), None))
+        self._agendar(acoes)
 
+        self.sino = None
+        if pedido["sino"]:
+            self.sino = V((xs[-1] if xs else 0.0) + 1.25, ALTURA_DO_SINO, 0.0)
+            self.corda = self.sino + V(-0.12, 0, 0.30)
+        self.toques = [a["entra"] for a in acoes if a["nome"] == "toca_sino"]
+        self.puxoes = [a for ator in self.atores for a in ator.acoes if a["nome"] == "sino_preso"]
+        self.gelado = pedido["sinoCongelado"]
 
-def achar(tabela, texto, senao=None):
-    texto = simples(texto)
-    return next((nome for nome, regra in tabela if re.search(regra, texto)), senao)
-
-
-def _numero(texto):
-    return sum(ord(c) * (i + 3) for i, c in enumerate(texto))
-
-
-def _clarear(tinta, k):
-    n = [int(tinta[i : i + 2], 16) for i in (1, 3, 5)]
-    return "#" + "".join(f"{round(c + (255 - c) * k):02x}" for c in n)
-
-
-def vestir(p, n):
-    """Escolhe pele, cabelo e roupa pelo que o texto diz; o que ele nao diz e sempre igual para o mesmo personagem."""
-    texto = simples(f"{p['aparencia']} {p['roupa']}")
-    sorte = _numero(p["id"])
-    roupa = p["cor"] or ROUPAS[(n + sorte) % len(ROUPAS)]
-    if re.search(r"negr[ao]|pele escura", texto):
-        pele = "#8a5236"
-    elif re.search(r"moren[ao]|parda", texto):
-        pele = "#c98d62"
-    else:
-        pele = ("#ffd9b8", "#e0a87c", "#c98d62")[sorte % 3]
-    cabelo = next(
-        (c for regra, c in ((r"loir", "#e8bd59"), (r"ruiv", "#c4552b"), (r"branc[ao]s? |grisalh|idos[ao]|velh|avo\b", "#dcd8e2"), (r"cabelos? pret", "#251a22")) if re.search(regra, texto + " ")),
-        ("#3b2430", "#5a3421", "#251a22")[sorte % 3],
-    )
-    if re.search(r"gorro|touca|boina|chapeu|bone", texto):
-        estilo = "knit"
-    elif re.search(r"careca|sem cabelo", texto):
-        estilo = "plain"
-    elif re.search(r"cabelo|cacho|tranca|menina|mulher|\bela\b", texto):
-        estilo = "swept"
-    else:
-        estilo = ESTILOS[(n + sorte) % len(ESTILOS)]
-    return CharacterSpec(p["id"], estilo, skin=pele, body=roupa, clothes=_clarear(roupa, 0.72), hair=cabelo, hat=_clarear(roupa, 0.18), cheek="#ef8b78")
-
-
-class Ator:
-    def __init__(self, p, n, total, pedido):
-        self.id = p["id"]
-        self.spec = vestir(p, n)
-        self.x = (n - (total - 1) / 2) * 2.15
-        self.lugar = V(self.x, 0, 0.25 * abs(n - (total - 1) / 2))
-        self.fase = _numero(self.id) % 7
-        self.falas = [f for f in pedido["falas"] if f["personagem"] == self.id]
-        minhas = sorted((a for a in pedido["acoes"] if a["personagem"] == self.id), key=lambda a: a["entra"])
-        self.acoes = []
-        for i, a in enumerate(minhas):
-            gesto = achar(GESTOS, a["acao"], "gesto")
-            texto = f"{a['acao']} {a['detalhe']}"
-            depois = minhas[i + 1]["entra"] if i + 1 < len(minhas) else pedido["duracao"] + 1
-            fim = a["sai"] if a["sai"] is not None else min(a["entra"] + DURACAO.get(gesto, 2.4), max(depois, a["entra"] + 0.6))
-            cara = achar(CARAS, a["expressao"]) or CARA_DO_GESTO.get(gesto)
-            # A cara fica ate a proxima acao; o gesto acaba antes.
-            self.acoes.append(dict(gesto=gesto, texto=simples(texto), de=a["entra"], ate=fim, cara=cara, cara_ate=depois))
-
-    def boca(self, t):
-        for f in self.falas:
-            for w in f["palavras"]:
-                if w["inicio"] <= t < w["fim"]:
-                    silabas = max(1, len(re.findall(r"[aeiou]+", simples(w["texto"]))))
-                    k = (t - w["inicio"]) / max(0.05, w["fim"] - w["inicio"])
-                    # Passos fixos: poucas bocas diferentes por quadro, e o contorno nao treme.
-                    return round(abs(sin(pi * silabas * k)) * 5) / 5
-        return 0.0
-
-    def cara(self, t):
-        atual = [a for a in self.acoes if a["de"] <= t < a["cara_ate"] and a["cara"]]
-        base = atual[-1]["cara"] if atual else "smile"
-        if base not in ("blink", "squint") and (t + self.fase * 0.61) % 3.4 < 0.12:
-            base = "blink"
-        return base, self.boca(t)
-
-
-def forca(a, t, chega=0.2, solta=0.3):
-    """0 a 1: comeca exatamente na palavra e se desfaz no fim do gesto."""
-    return ease(0, chega, t - a["de"]) * (1 - ease(a["ate"] - solta, a["ate"], t))
-
-
-def mao(o, A, x, y, z):
-    return o + A @ V(x, y, z)
-
-
-def atuar(m, t, ator, cena):
-    """Desenha um personagem no instante t."""
-    o = ator.lugar.copy()
-    lado = -1 if ator.x < 0 or (ator.x == 0 and ator.fase % 2) else 1
-    cara = ator.cara(t)
-    for a in ator.acoes:
-        if a["gesto"] not in ("chega", "sai"):
-            continue
-        corre = "corre" in a["texto"] or "foge" in a["texto"]
-        ritmo, passo = (3.6, 1.05) if corre else (2.5, 0.85)
-        dura = a["ate"] - a["de"]
-        percurso = ritmo * passo * dura
-        if a["gesto"] == "chega":
-            primeira = a is ator.acoes[0] and not any(f["inicio"] < a["de"] for f in ator.falas)
-            if t < a["de"]:
-                if primeira:
-                    return
+    def _agendar(self, acoes):
+        por_id = {a.id: a for a in self.atores}
+        filas = {a.id: [] for a in self.atores}
+        for a in acoes:
+            if a["personagem"] not in filas:
                 continue
-            if t < a["ate"]:
-                inicio = o + V(lado * percurso, 0, 0) if primeira else o
-                if primeira:
-                    walk(m, t - a["de"], ator.spec, inicio, -lado * pi / 2, passo, ritmo, corre, expression=cara)
-                else:
-                    # Ja esta em cena: anda sem sair do quadro.
-                    pose(m, t, ator.spec, o, yaw=0.5 * sin(4 * t), bob=0.08 * abs(sin(6 * t)), lean=0.08, expression=cara)
-                return
-        elif t >= a["de"]:
-            if t < a["ate"]:
-                walk(m, t - a["de"], ator.spec, o, lado * pi / 2, passo, ritmo, corre, expression=cara)
-            return
+            if a["nome"] == "entrega":
+                outro = por_id.get(a["para"]) or min((o for o in self.atores if o.id != a["personagem"]), key=lambda o: abs(o.x - por_id[a["personagem"]].x), default=None)
+                a = dict(a, para=outro.id if outro else None)
+                if outro:
+                    filas[outro.id].append(dict(a, personagem=outro.id, para=a["personagem"], nome="recebe", expressao=None))
+            filas[a["personagem"]].append(a)
+        for ator in self.atores:
+            ator.agendar(sorted(filas[ator.id], key=lambda a: a["entra"]), self.pedido["duracao"])
+        self._passar_objetos(sorted((a for f in filas.values() for a in f if a["objeto"] and a["nome"] != "recebe"), key=lambda a: a["entra"]), por_id)
+        self.sinetas = [(ator, a) for ator in self.atores for a in ator.acoes if a["nome"] == "toca_sineta"]
+        for ator in self.atores:
+            ator.reagir = ator.reacoes(self.atores)
+            ator.ensaiar_caras(self.atores, self.bola)
 
-    yaw = -0.13 * ator.x
-    chegou = [a for a in ator.acoes if a["gesto"] == "chega" and a is ator.acoes[0] and t >= a["ate"]]
-    if chegou:
-        yaw = lerp(-lado * pi / 2, yaw, ease(0, 0.35, t - chegou[0]["ate"]))
-    virar, baixar, inclinar, pender = 0.07 * sin(0.9 * t + ator.fase), 0.02 * sin(1.3 * t), 0.0, 0.0
-    # Olha para quem esta falando.
-    for outro in cena.atores:
-        if outro is not ator and any(f["inicio"] - 0.1 <= t < f["fim"] for f in outro.falas):
-            virar += 0.42 * np.sign(outro.x - ator.x)
-    if cara[1]:
-        baixar += 0.05 * sin(9 * t)
-    alvo = [None, None]
+    def _passar_objetos(self, acoes, por_id):
+        self.trocas = []
+        for a in acoes:
+            ator, t, objeto = por_id[a["personagem"]], a["entra"], a["objeto"]
+            tem = ator.tem(t)
+            if tem is None or tem[0] != objeto:
+                # Ja estava com o objeto desde o comeco, a nao ser que tivesse outro na mao.
+                ator.posse.append((-9.0 if not ator.posse else t - 0.30, objeto, False))
+            if a["nome"] == "morde":
+                ator.posse.append((t, objeto, True))
+            if a["nome"] == "entrega" and a["para"]:
+                mordido = ator.tem(t)[1]
+                ator.posse.append((t + 0.24, None, False))
+                por_id[a["para"]].posse.append((t + 0.24, objeto, mordido))
+                self.trocas.append((t + 0.24, ator, por_id[a["para"]]))
+        for ator in self.atores:
+            ator.posse.sort(key=lambda p: p[0])
 
-    def levar(i, x, y, z, k):
-        A = rot(yaw)
-        d = (-1, 1)[i]
-        descanso = mao(o, A, d * 0.5, 1.4, 0.1)
-        atual = descanso if alvo[i] is None else alvo[i]
-        alvo[i] = lerp(atual, mao(o, A, x, y, z), k)
+    # ---------- desenho ----------
+    def mundo(self, m):
+        LUGARES[self.pedido["lugar"]](m, self.neve, self.largura)
+        if self.sino is not None:
+            poste_do_sino(m, self.sino, self.neve)
 
-    for a in ator.acoes:
-        if not a["de"] <= t < a["ate"]:
-            continue
-        k, g, s = forca(a, t), a["gesto"], t - a["de"]
-        if g == "acena":
-            levar(1, 0.78 + 0.16 * sin(15 * s), 2.85, 0.35, k)
-        elif g == "aponta":
-            levar(1, 1.12, 2.35, 0.55, k)
-            virar += 0.35 * k
-        elif g == "festa":
-            o[1] += 0.5 * abs(sin(2 * pi * s * 0.95)) * k
-            for i, d in enumerate((-1, 1)):
-                levar(i, d * (0.72 + 0.08 * sin(12 * s)), 3.0, 0.2, k)
-        elif g == "susto":
-            o[1] += 0.42 * sin(pi * sat(s / 0.32))
-            inclinar -= 0.2 * k
-            for i, d in enumerate((-1, 1)):
-                levar(i, d * 0.62, 2.7, 0.45, ease(0, 0.12, s) * k)
-        elif g == "medo":
-            o[0] += 0.03 * sin(46 * t) * k
-            baixar += 0.12 * k
-            for i, d in enumerate((-1, 1)):
-                levar(i, d * 0.25, 2.3, 0.62, k)
-        elif g == "ri":
-            o[1] += 0.05 * abs(sin(13 * s)) * k
-            baixar -= 0.16 * k
-            levar(1, 0.2, 1.75, 0.5, k)
-        elif g == "triste":
-            baixar += 0.34 * k
-            inclinar += 0.12 * k
-        elif g == "toca":
-            if cena.lugar.sino is not None and "sino" in a["texto"]:
-                virar += 0.5 * k
-                levar(1, 1.0, 2.75 - 0.35 * abs(sin(5 * s)), 0.5, k)
-            else:
-                levar(1, 0.42, 1.95 + 0.12 * sin(8 * s), 0.85, k)
-                baixar += 0.12 * k
-        elif g == "bravo":
-            inclinar += 0.09 * k
-            pender += 0.03 * sin(20 * s) * k
-            for i, d in enumerate((-1, 1)):
-                levar(i, d * 0.56, 1.55, 0.3, k)
-        elif g == "pensa":
-            levar(1, 0.2, 2.3, 0.62, k)
-            virar += 0.2 * k
-            pender += 0.05 * k
-        elif g == "dorme":
-            baixar += 0.3 * k
-            inclinar += 0.05 * sin(2 * s) * k
-        elif g == "olha":
-            para = 0.0
-            if re.search(r"tras|lado|direita|padaria|porta", a["texto"]):
-                para = 0.85
-            elif "esquerda" in a["texto"]:
-                para = -0.85
-            sobe = re.search(r"cima|ceu|alto|montanha|lua|estrela|sol\b", a["texto"])
-            desce = re.search(r"baixo|chao|relogio|papel|livro", a["texto"])
-            if "lados" in a["texto"] or "procura" in a["texto"]:
-                para = 0.8 * sin(3.2 * s)
-            virar += (para or (0 if sobe or desce else 0.45 * -lado)) * k
-            baixar += (-0.32 if sobe else 0.32 if desce else 0) * k
+    def animar(self, m, t):
+        em_cena = {}
+        for ator in self.atores:
+            feito = atuar(m, t, ator, self)
+            if feito:
+                em_cena[ator.id] = feito
+        for ator in self.atores:
+            if ator.id in em_cena and ator.tem(t):
+                self._na_mao(m, t, ator, *em_cena[ator.id], em_cena)
+        if self.sino is not None:
+            self._sino(m, t, em_cena)
+        if self.bola:
+            self._bola(m, t)
+        for ator, a in self.sinetas:
+            if ator.id in em_cena and t > a["de"]:
+                p = em_cena[ator.id][1]["maos"][ator.mao_ocupada]
+                for k in range(3):
+                    ondas(m, p + V(0, -0.3, 0.3), t - a["de"] - 0.22 * k, vel=0.8, n=1, esp=0.035, vida=0.6, r0=0.34, tinta="#ff9d5c")
+        for ator in self.atores:
+            for a in ator.acoes:
+                if a["nome"] == "grita" and ator.id in em_cena:
+                    ondas(m, em_cena[ator.id][1]["cab"] + V(0, -0.15, 1.0), t - a["de"], vel=1.6, n=3, passo=0.14, esp=0.04, vida=0.7, r0=0.45, tinta="#ff9d5c")
+        self._ar(m, t)
+
+    def _na_mao(self, m, t, ator, c, pontos, em_cena):
+        objeto, mordido = ator.tem(t)
+        p, d, s = pontos["maos"][ator.mao_ocupada], c.eixo_no_mundo, ator.visual.escala
+        # Na troca, o objeto escorrega de uma mao para a outra em vez de saltar.
+        for quando, dono, novo in self.trocas:
+            q = t - quando
+            if novo is ator and 0 <= q < 0.16 and dono.id in em_cena:
+                p = lerp(em_cena[dono.id][1]["maos"][dono.mao_ocupada], p, ease(0, 0.16, q))
+        A = rot(c.yaw)
+        if objeto == "pao":
+            baguete(m, p - d * 0.42 * s, d, 1.35 * s, mordida=mordido)
+            quando = next((q for q, _, foi in ator.posse if foi), None)
+            if quando is not None and 0 < t - quando < 1.2:
+                for i in range(6):       # farelos
+                    q = ((t - quando) * 1.3 + i / 6) % 1
+                    bola(m, pontos["cab"] + A @ V(0.05 * (i - 2.5), -0.30 - 1.2 * q * q, 0.58) * s, 0.022, cor("#d88434"), esp=0, n=7, mm=5)
+        elif objeto == "sineta":
+            b = sum(balanco_da_sineta(a, t) for dono, a in self.sinetas if dono is ator)
+            x = unit(np.cross(d, A[:, 2]))
+            sineta(m, p, np.column_stack((x, d, np.cross(x, d))), 0.95 * s, 0.5 * b)
         else:
-            for i, d in enumerate((-1, 1)):
-                levar(i, d * 0.72, 1.95 + 0.06 * sin(5 * s), 0.6, k * 0.9)
-            baixar += 0.06 * sin(6 * s) * k
-    pose(m, t, ator.spec, o, yaw=yaw, turn=virar, nod=baixar, lean=inclinar, bank=pender, hands=alvo, expression=cara, id=ator.id)
+            NA_MAO[objeto](m, p, A, s)
+
+    def _sino(self, m, t, em_cena):
+        ang = 0.0 if self.gelado else sum(0.45 * sin(2 * pi * 0.85 * (t - q)) * exp(-0.55 * (t - q)) * ease(0, 0.15, t - q) for q in self.toques if t >= q)
+        tremor = 0.0
+        for a in self.puxoes:
+            s = t - a["de"]
+            if 0 < s < a["ate"] - a["de"]:
+                tremor = 0.02 * sin(2 * pi * 13 * s)
+            for n, quando in enumerate((0.25, 0.7)):      # cada puxao so arranca lascas
+                q = s - quando
+                if 0 < q < 0.9:
+                    for i in range(6):
+                        g = np.random.default_rng(i + 7 * n)
+                        p = self.sino + V(-0.6 + 0.24 * i, -0.42 + 0.6 * q - 5.5 * q * q, 0.55 + 0.15 * g.random()) + V(g.normal(0, 0.5), 0, 0.5 * g.random()) * q
+                        bola(m, p, 0.035 + 0.03 * g.random(), cor("#cfeaff"), esp=0.010, n=8, mm=6)
+        sino(m, self.sino, ang, self.gelado, badalo=-1.4 * ang, tremor=tremor)
+        ini = self.sino + V(0, -0.35, 0) if self.gelado else ponta_do_badalo(self.sino, ang)
+        fim = V(self.corda[0], 1.35, self.corda[2])
+        # A corda passa pela mao de quem a segura.
+        puxa = next((em_cena[x.id][1]["maos"][1] for x in self.atores if x.id in em_cena and any(a["nome"] in ("toca_sino", "sino_preso") and a["de"] - 0.16 <= t < a["ate"] for a in x.acoes)), None)
+        if puxa is None:
+            corda(m, ini, fim + V(0.35 * ang, 0, 0), 0.03 * sin(1.3 * t))
+        else:
+            corda(m, ini, puxa)
+            corda(m, puxa, V(puxa[0], min(1.35, puxa[1] - 0.45), puxa[2]), 0.04)
+        for q in self.toques:
+            if not self.gelado:
+                ondas(m, self.sino + V(0, 0.35, 0.2), t - q - 0.06, vel=2.3, normal=(0, 0.05, 1), n=3, passo=0.24, esp=0.055, vida=1.1, r0=1.0)
+
+    def _bola(self, m, t):
+        """Vem da esquerda a 17 por segundo, freia em 0,62 s, treme e estoura."""
+        b = self.bola
+        falta = b["parou"] - t
+        freio, v = 0.62, 17.0
+        dist = 0.0 if falta <= 0 else v * freio / 2 * (falta / freio) ** 2 if falta < freio else v * freio / 2 + v * (falta - freio)
+        chao = V(b["x"], 0, 0.1)
+        e = -1.0 if b["estoura"] is None else t - b["estoura"]
+        s = -falta
+        if e < 0 and dist < 24:
+            perto = 0.0 if b["estoura"] is None else ease(-0.45, 0, e)
+            achata = 0.15 * mola(s, 2.6, 5.5) if s >= 0 else 0.0
+            balanca = 0.13 * sin(2 * pi * 1.5 * s) * exp(-3.2 * s) if s > 0 else 0.0
+            r = RAIO * (1 + 0.06 * ease(-0.22, 0, e) * (b["estoura"] is not None))
+            c = chao + V(-dist + 0.05 * perto * sin(47 * t), r * (0.94 - max(0, achata)) + 0.03 * perto * sin(39 * t + 1), 0)
+            bola_neve(m, c, r, roll(dist / RAIO + 0.35 + balanca) @ rot(0.4), max(0, achata))
+        if dist < 24 and s < 0:
+            for i in range(6):
+                poeira(m, chao + V(-dist - 0.6 - 0.9 * i, 0.1, 0), 0.10 + 0.12 * i, 1.2 + 0.12 * i, 26, i, 0.6)
+        for i in range(9):      # neve que espirra na freada
+            q = b["parou"] - 0.56 + i * 0.062
+            poeira(m, chao + V(0.9, 0.15, 0.5 * (-1) ** i), t - q, 0.95 - 0.05 * i, 24, 2 * i, 0.55, vida=0.9)
+        torroes(m, chao + V(1.0, 0.4, 0.3), s + 0.32, 16, 2.6, 12, 0.12)
+        if e >= 0:
+            restos_da_bola(m, chao, ease(0, 0.25, e))
+            torroes(m, chao + V(0, 1.5, 0), e + 0.02, 44, 4.2, 21, 0.19)
+            poeira(m, chao + V(-0.6, 1.2, 0.3), e, 1.9, 90, 31, 0.8, vida=0.85)
+            poeira(m, chao + V(0.8, 0.3, -0.3), e, 1.6, 40, 32, 0.45, vida=1.1)
+            m.uniforms["flash"] = 0.16 * exp(-12 * e)
+            m.uniforms["burst"] = tuple(chao + 1.5 * up)
+
+    def _ar(self, m, t):
+        clima = self.pedido["clima"]
+        if self.pedido["lugar"] == "dentro":
+            return
+        if clima == "neve":
+            m.air.snow(m.eye, t + 40.0, count=480, span=18)
+        elif clima in ("chuva", "vento"):
+            chuva = clima == "chuva"
+            a, b, c, d = np.random.default_rng(77).random((4, 420 if chuva else 90))
+            lado = 15.0
+            anda = V(-1.5, -19, 0) if chuva else V(7.5, -0.6, 0.4)
+            base = np.stack((a, b, c), 1) * lado + t * anda
+            if not chuva:
+                base[:, 1] += 0.5 * np.sin(3 * t + 9 * d)
+            for j in range(5 if chuva else 1):      # cada gota e um risco de cinco pontos
+                p = base + anda * 0.0035 * j
+                m.air.emit(m.eye + (p - m.eye) % lado - lado / 2, 0.011 if chuva else 0.03 + 0.03 * d, 0.42 if chuva else 0.7, 0, d)
 
 
+# ---------- camera ----------
 # Altura do centro da imagem e metade da altura vista, por enquadramento.
-PLANOS = dict(geral=(2.15, 2.75), medio=(2.35, 1.75), perto=(2.75, 1.08), detalhe=(2.85, 0.72), de_baixo=(2.5, 1.95))
+PLANOS = dict(geral=(1.65, 2.25), medio=(1.88, 1.62),perto=(2.0, 0.95), detalhe=(2.1, 0.64), de_baixo=(1.85, 1.75))
 
 
 def filmar(pedido, cena, aspecto):
     """Uma tomada para cada mudanca de camera. Em tela em pe, a camera recua ate os personagens caberem."""
-    n = pedido["quadros"]
-    fps = pedido["quadrosPorSegundo"]
+    n, fps = pedido["quadros"], pedido["quadrosPorSegundo"]
     tomadas = {}
     for c in sorted(pedido["camera"], key=lambda c: c["entra"]):
-        tomadas[min(round(c["entra"] * fps), n - 2)] = c
+        tomadas[min(round(c["entra"] * fps), max(0, n - 2))] = c
     if 0 not in tomadas:
         # Mudanca que chega antes de meio segundo vale desde o comeco: um plano de poucos quadros so pisca.
         primeira = min(tomadas, default=n)
-        tomadas[0] = tomadas.pop(primeira) if primeira < fps / 2 else dict(plano="geral", movimento="aproxima", alvo="")
+        tomadas[0] = tomadas.pop(primeira) if primeira < fps / 2 else dict(plano="geral", movimento="aproxima", alvo=None)
     inicios = sorted(tomadas)
-    metade = (len(cena.atores) - 1) * 1.075 + 1.0
+    metade = cena.largura / 2 + 1.35
+    luz = "gelo" if pedido["clima"] == "chuva" and pedido["hora"] != "noite" else LUZ[pedido["hora"]]
     planos = []
     for i, f in enumerate(inicios):
         c = tomadas[f]
         de, ate = f / fps, (inicios[i + 1] if i + 1 < len(inicios) else n) / fps
         altura, meia = PLANOS[c["plano"]]
-        texto = simples(c["alvo"])
-        alvo = next((a for a in cena.atores if texto and texto == simples(a.id)), None)
+        if pedido["lugar"] == "padaria" and c["plano"] == "geral":
+            altura, meia = 2.1, 2.7      # sobe um pouco para a placa aparecer
         fechado = c["plano"] in ("perto", "detalhe")
-        if alvo is None and fechado and cena.atores:
+        alvo = next((a for a in cena.atores if c["alvo"] == a.id), None)
+        if alvo is None and fechado and c["alvo"] != "sino" and cena.atores:
             # Sem alvo, o plano fechado procura quem fala ou age primeiro nele.
             alvo = next((a for a in cena.atores if any(x["fim"] > de and x["inicio"] < ate for x in a.falas) or any(de <= x["de"] < ate for x in a.acoes)), cena.atores[0])
-        x = alvo.x if alvo else 0.0
-        largura = 0.95 if alvo and c["plano"] != "geral" else metade
-        if "sino" in texto and cena.lugar.sino is not None:
-            x, altura, largura = cena.lugar.sino[0] - (0 if fechado else 1.2), 3.1, 1.5
-            meia = max(meia, 1.6)
-        elif cena.lugar.sino is not None and c["plano"] == "geral":
-            x, largura = 1.1, metade + 2.0
+        usa_sino = cena.sino is not None and any(de - 0.5 <= x["entra"] < ate and x["nome"] in ("toca_sino", "sino_preso") for x in pedido["acoes"])
+        x, largura = 0.0, metade
+        if alvo and c["plano"] != "geral":
+            x, largura = alvo.x, 1.0
+            altura = alvo.cabeca - 0.02 if fechado else alvo.cabeca * 0.80
+            meia = meia * (0.6 + 0.4 * alvo.cabeca / 2.14)
+        if c["alvo"] == "sino" and cena.sino is not None:
+            # De perto, cabem o sino e o rosto de quem esta embaixo dele.
+            x, altura, largura, meia = cena.sino[0] - (0.55 if fechado else 0.9), 3.05 if fechado else 2.7, 1.7, max(meia, 2.05 if fechado else 3.0)
+        elif cena.sino is not None and (c["plano"] == "geral" or usa_sino and not fechado):
+            x, altura, largura, meia = cena.sino[0] / 2 - 0.2, 2.75, metade + 1.1, max(meia, 3.05)
+        if cena.bola and c["plano"] in ("geral", "medio") and alvo is None:
+            meia, largura = max(meia, 2.3), max(largura, metade + 0.7)
         fov = 38
         distancia = max(meia, largura / aspecto) / np.tan(np.deg2rad(fov / 2))
-        olho_y = 0.45 if c["plano"] == "de_baixo" else altura + 0.35
-        perto, longe = dict(aproxima=(1.1, 0.93), afasta=(0.93, 1.12)).get(c["movimento"], (1.0, 0.98))
+        olho_y = 0.45 if c["plano"] == "de_baixo" else altura + 0.30
+        perto, longe = dict(aproxima=(1.08, 0.94), afasta=(0.94, 1.10)).get(c["movimento"], (1.0, 0.985))
         gira = dict(gira=(-0.42, 0.42), acompanha=(-0.12, 0.12)).get(c["movimento"], (-0.05, 0.03))
         chaves = []
         for t, k, a in ((de - 0.4, perto, gira[0]), (ate + 0.4, longe, gira[1])):
             d = distancia * k
             chaves.append((t, (x + d * sin(a), olho_y, d * np.cos(a)), (x, altura, 0), fov))
-        planos.append(Shot(f"plano{i}", de, chaves, light=cena.luz, shadow=((0, 0, -4), 20)))
+        planos.append(Shot(f"plano{i}", de, chaves, light=luz, shadow=((0, 0, -3), 20)))
     return planos
 
 
-class CenaPronta:
-    def __init__(self, pedido):
-        self.pedido = pedido
-        agem = {a["personagem"] for a in pedido["acoes"]}
-        # O narrador so aparece se tiver uma acao.
-        elenco = [p for p in pedido["personagens"] if p["papel"] != "narrador" or p["id"] in agem][:6]
-        # O sino fica a direita: quem mexe nele fica por ultimo, ao lado.
-        elenco.sort(key=lambda p: any(a["personagem"] == p["id"] and "sino" in simples(a["acao"]) for a in pedido["acoes"]))
-        self.atores = [Ator(p, i, len(elenco), pedido) for i, p in enumerate(elenco)]
-        textos = " ".join([pedido["lugar"], pedido["cenario"], *(a["acao"] for a in pedido["acoes"])])
-        self.lugar = Lugar(textos.lower(), pedido["clima"])
-        self.luz = LUZ.get(pedido["hora"], "noon")
-        if pedido["clima"] == "chuva" and self.luz != "night":
-            self.luz = "gelo"
-        self.toques = [a["entra"] for a in pedido["acoes"] if "sino" in simples(a["acao"]) and re.search(r"toca|puxa|balanca|bate", simples(a["acao"]))]
-
-    def mundo(self, m):
-        self.lugar.montar(m)
-
-    def animar(self, m, t):
-        for ator in self.atores:
-            atuar(m, t, ator, self)
-        if self.lugar.sino is not None:
-            angulo = sum(0.42 * sin(7.5 * (t - q)) * np.exp(-1.1 * (t - q)) for q in self.toques if t >= q)
-            balancar_sino(m, self.lugar.sino, angulo)
-        clima = self.pedido["clima"]
-        if clima == "neve" or (self.lugar.neve and clima is None and not self.lugar.dentro):
-            m.air.snow(m.eye, t)
-        elif clima in ("chuva", "vento") and not self.lugar.dentro:
-            self._no_ar(m, t, clima)
-
-    @staticmethod
-    def _no_ar(m, t, clima):
-        chuva = clima == "chuva"
-        a, b, c, d = np.random.default_rng(77).random((4, 420 if chuva else 90))
-        lado = 15.0
-        anda = V(-1.5, -19, 0) if chuva else V(7.5, -0.6 , 0.4)
-        base = np.stack((a, b, c), 1) * lado + t * anda
-        if not chuva:
-            base[:, 1] += 0.5 * np.sin(3 * t + 9 * d)
-        # Cada gota e um risco de cinco pontos.
-        for j in range(5 if chuva else 1):
-            p = base + anda * 0.0035 * j
-            m.air.emit(m.eye + (p - m.eye) % lado - lado / 2, 0.011 if chuva else 0.03 + 0.03 * d, 0.42 if chuva else 0.7, 0, d)
-
-
 def montar(pedido, aspecto):
-    cena = CenaPronta(pedido)
+    cena = CenaPronta(pedido, aspecto)
     return Scene(
         length=pedido["quadros"] / pedido["quadrosPorSegundo"],
         shots=filmar(pedido, cena, aspecto),
         world=cena.mundo,
         animate=cena.animar,
-        cast=tuple(a.spec for a in cena.atores),
-        signs=("", "", "PADARIA" if "padaria" in cena.lugar.texto else ""),
+        cast=tuple(a.visual.spec for a in cena.atores),
+        signs=("", "", "PADARIA" if pedido["lugar"] == "padaria" else ""),
     )

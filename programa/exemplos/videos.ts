@@ -38,6 +38,7 @@ const sinoDaPadaria: Exemplo = {
       elementos: [{ id: 'lugar', tipo: 'texto', papel: 'chapeu', texto: 'Padaria do João', entrada: 'aparece', entra: na('f1', 'padaria') }],
       sons: [{ id: 'toque', midia: 'sino', entra: na('f1', 'sino') }],
       animacao: {
+        lugar: 'padaria',
         cenario: 'Vila na montanha ao amanhecer, com neve. Padaria no centro, sino de bronze ao lado da porta e pinheiros ao fundo.',
         acoes: [
           { id: 'acena', personagem: 'joao', acao: 'acena para a vila', entra: na('f1', 'João') },
@@ -59,7 +60,8 @@ const sinoDaPadaria: Exemplo = {
       ],
       sons: [{ id: 'sopro', midia: 'vento' }],
       animacao: {
-        cenario: 'A mesma vila, mais perto. O sino está coberto de gelo.',
+        lugar: 'padaria',
+        cenario: 'A mesma vila, mais perto, com neve. O sino está coberto de gelo.',
         acoes: [
           { id: 'puxa', personagem: 'joao', acao: 'puxa a corda e nada acontece', entra: na('f2', 'sino') },
           { id: 'susto', personagem: 'joao', acao: 'faz cara de susto', entra: na('f2', 'tocou') },
@@ -76,6 +78,7 @@ const sinoDaPadaria: Exemplo = {
       respiroDepois: 1.4,
       sons: [{ id: 'queda', midia: 'estrondo', entra: na('f4', 'neve') }],
       animacao: {
+        lugar: 'padaria',
         cenario: 'A montanha atrás da padaria. A neve começa a descer.',
         acoes: [
           { id: 'olha', personagem: 'joao', acao: 'olha para a montanha', entra: na('f4', 'aí') },

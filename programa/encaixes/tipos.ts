@@ -4,6 +4,7 @@
  * Regras para todas: gravar só em `ctx.pasta`, parar quando `ctx.sinal` avisar e não falar com a internet
  * (só a busca de imagens e o escritor podem).
  */
+import type { AcaoPronta, Aparencia, CenarioPronto } from '../modelo/catalogo.ts';
 import type { Roteiro, TipoDeRoteiro } from '../modelo/roteiro.ts';
 import type { CenaAnimada, Formato, Licenca, Palavra, Personagem } from '../modelo/esquema.ts';
 
@@ -85,23 +86,24 @@ export interface BuscaDeImagens extends Peca {
   testar?(fonte: string, sinal: AbortSignal): Promise<void>;
 }
 
-/** Tudo que o motor 3D precisa. Os instantes são segundos desde o começo da cena, já calculados a partir da voz. */
-export interface PedidoDeAnimacao {
+/**
+ * Tudo que o motor 3D precisa: só itens do catálogo, números, cores e as palavras ditas (para a boca).
+ * Os instantes são segundos desde o começo da cena, já calculados a partir da voz.
+ */
+export interface PedidoDeAnimacao extends CenarioPronto {
   formato: Formato;
   largura: number;
   altura: number;
   quadrosPorSegundo: number;
   quadros: number;
   duracao: number;
-  lugar: string;
-  hora: CenaAnimada['animacao']['hora'];
-  clima: CenaAnimada['animacao']['clima'];
-  /** O resto da descrição do lugar, em texto livre. */
-  cenario: string;
-  personagens: Pick<Personagem, 'id' | 'papel' | 'aparencia' | 'roupa' | 'cor' | 'jeito'>[];
-  falas: { id: string; personagem: string; texto: string; inicio: number; fim: number; palavras: Palavra[] }[];
-  acoes: (Omit<CenaAnimada['animacao']['acoes'][number], 'entra' | 'sai'> & { entra: number; sai: number | null })[];
-  camera: (Omit<CenaAnimada['animacao']['camera'][number], 'entra'> & { entra: number })[];
+  hora: NonNullable<CenaAnimada['animacao']['hora']>;
+  clima: NonNullable<CenaAnimada['animacao']['clima']>;
+  personagens: ({ id: string; narra: boolean } & Aparencia)[];
+  falas: { personagem: string; inicio: number; fim: number; palavras: Palavra[] }[];
+  acoes: ({ personagem: string | null; entra: number; sai: number | null } & AcaoPronta)[];
+  /** `alvo`: id de um personagem, "sino" ou null. */
+  camera: (Pick<CenaAnimada['animacao']['camera'][number], 'plano' | 'movimento'> & { alvo: string | null; entra: number })[];
 }
 
 export interface Motor3D extends Peca {

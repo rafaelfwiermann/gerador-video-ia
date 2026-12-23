@@ -39,6 +39,8 @@ class CharacterSpec:
     ratio: float = 1.05
     band: tuple = (1.01, 1.09)
     expression: str = "smile"
+    # For "ator" and "atriz": outfit (0 to 5) plus 8 for an elderly face. See atores.glsl.
+    flags: int = 0
 
     def __post_init__(self):
         if self.style not in _STYLES or self.expression not in _EXPRESSIONS:

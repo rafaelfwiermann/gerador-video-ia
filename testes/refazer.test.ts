@@ -26,17 +26,17 @@ async function comCenaAnimada(t: Parameters<typeof programaDeTeste>[0]) {
   await p.ia('criar_cena', {
     video,
     versaoLida: 1,
-    cena: { id: 'a', tipo: 'historia_animada', falas: [{ id: 'f1', personagem: 'narrador', texto: 'O sino toca.' }], animacao: { cenario: 'dia' } },
+    cena: { id: 'a', tipo: 'historia_animada', falas: [{ id: 'f1', personagem: 'narrador', texto: 'O sino toca.' }], animacao: { lugar: 'praia' } },
   });
   await p.gerar(video, 'vozes');
   const ler = () => p.guarda.ler(video);
-  const cenario = async (texto: string) => p.pessoa('alterar_cena', { video, versaoLida: (await ler()).versao, cena: 'a', cenario: texto });
+  const mudarLugar = async (lugar: string) => p.pessoa('alterar_cena', { video, versaoLida: (await ler()).versao, cena: 'a', lugar });
   const vale = async () => {
     const v = await ler();
     const [c] = v.cenas;
     return c?.tipo === 'historia_animada' ? blocoVale(v, c) : assert.fail();
   };
-  return { ...p, video, ler, cenario, vale, desenhos, motor };
+  return { ...p, video, ler, mudarLugar, vale, desenhos, motor };
 }
 
 test('a cena mudou: o desenho antigo continua na tela, com aviso, e só o MP4 exige o novo', async (t) => {
@@ -46,7 +46,7 @@ test('a cena mudou: o desenho antigo continua na tela, com aviso, e só o MP4 ex
   const antes = montarHtml(await p.ler());
   assert.doesNotMatch(antes.html, /por fazer|Desenho antigo/);
 
-  await p.cenario('noite');
+  await p.mudarLugar('campo');
   const depois = montarHtml(await p.ler());
   assert.match(depois.html, /x-bloco-a/);
   assert.match(depois.html, /Desenho antigo/);
@@ -66,7 +66,7 @@ test('desfazer e refazer trazem o desenho e a voz de volta sem fazer nada de nov
   const p = await comCenaAnimada(t);
   await p.gerar(p.video, 'animacoes');
   const original = await p.ler();
-  await p.cenario('noite');
+  await p.mudarLugar('campo');
   const troca = (await p.ler()).versao;
   await p.gerar(p.video, 'animacoes');
   assert.equal(p.desenhos.length, 2);
@@ -76,7 +76,7 @@ test('desfazer e refazer trazem o desenho e a voz de volta sem fazer nada de nov
   const { versao } = await p.ler();
   await p.pessoa('desfazer', { video: p.video, versaoLida: versao, mudanca: versao });
   assert.ok(await p.vale(), 'refazer também volta na hora');
-  await p.cenario('dia');
+  await p.mudarLugar('praia');
   assert.ok(await p.vale(), 'escrever de novo o mesmo pedido também');
 
   // Voz trocada e gravada: desfazer traz a antiga, e com ela o desenho que obedecia a ela.
@@ -137,13 +137,13 @@ test('mudou enquanto desenhava: vale o último pedido, e o desenho que sobrou fi
   const primeiro = await pedir();
   assert.equal((await pedir()).trabalho.id, primeiro.trabalho.id, 'dois cliques, um trabalho');
   while (!p.desenhos.length) await new Promise((ok) => setTimeout(ok, 5));
-  await p.cenario('noite');
+  await p.mudarLugar('campo');
   const segundo = await pedir();
   assert.notEqual(segundo.trabalho.id, primeiro.trabalho.id);
   porta.resolve();
   assert.equal((await p.fila.esperar(segundo.trabalho.id, 10_000)).resultado?.['animadas'], 1);
   assert.ok(await p.vale());
-  assert.deepEqual(p.desenhos.map((d) => d.cenario), ['dia', 'noite']);
-  await p.cenario('dia');
+  assert.deepEqual(p.desenhos.map((d) => d.lugar), ['praia', 'campo']);
+  await p.mudarLugar('praia');
   assert.ok(await p.vale());
 });

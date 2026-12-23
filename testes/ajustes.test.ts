@@ -23,7 +23,8 @@ async function comJoao(t: Parameters<typeof programaDeTeste>[0]) {
     falas: [{ id: fala, personagem: 'joao', texto: 'O sino da vila toca bem alto hoje.' }, { id: `${fala}n`, personagem: 'narrador', texto: 'E parou.' }],
   });
   await pedir('criar_cena', { cena: { ...cena('a', 'f1'), sons: [{ id: 's1', midia: 'sino', entra: { em: 'palavra', fala: 'f1', palavra: 'sino' } }] } });
-  await pedir('criar_cena', { cena: cena('b', 'f2') });
+  // Outro lugar: cenas iguais dividiriam um desenho só.
+  await pedir('criar_cena', { cena: { ...cena('b', 'f2'), animacao: { lugar: 'praia' } } });
   await p.gerar(video, 'vozes');
   const html = async () => montarHtml(await p.guarda.ler(video)).html;
   const audio = async (id: string) => new RegExp(`<audio id="x-${id}"[^>]*>`).exec(await html())?.[0] ?? null;

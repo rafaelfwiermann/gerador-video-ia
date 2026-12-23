@@ -219,9 +219,11 @@ Cada conexão vem assim:
 
 `npm run motor3d` instala o Python do motor em `.cache/motor3d`, dentro do projeto (cerca de 450 MB; precisa do Python 3.12). Sem ele, o programa usa os quadrados coloridos de teste. O motor vem do [animation-engine](../motor3d/MUDANCAS.md), com licença Apache 2.0.
 
-- **A cena é só dados.** Quem monta o desenho é sempre o programa, a partir de lugar, hora, clima, aparência, ações e câmera. Ele entende ações como acena, aponta, toca, pula, leva um susto, ri, chora, treme, pensa, dorme, olha, chega e sai; o resto vira um gesto simples. Lugares: vila, campo, praia, neve, montanha e dentro de casa.
-- **Limites:** todo personagem é um boneco de duas pernas (um farol ou um bicho não sai com a forma dele), e dois personagens não se tocam.
-- **Código não entra.** `criar_cena` e `alterar_cena` recusam o campo `codigo`, e o motor recusa um pedido com qualquer campo que ele não conheça. Vídeo antigo que tenha código abre sem perder nada: o código não roda, e `verificar` traz o aviso `codigo_ignorado`. O campo continua no arquivo, vazio, para os vídeos já salvos abrirem.
+- **A cena é só dados, e o que existe está num catálogo.** `motor3d/catalogo.json` lista ações, objetos, lugares, expressões e traços dos personagens. `programa/modelo/catalogo.ts` transforma o texto do vídeo ("entrega o pão para a Cida") em itens dessa lista; o motor confere o pedido com a mesma lista e nunca interpreta texto.
+- **Toda ação nasce de uma palavra:** o corpo se prepara um pouco antes, o gesto bate na palavra e quem está perto reage. A boca forma os sons de cada palavra pela escrita.
+- **Limites:** todo personagem é uma pessoa (não há bichos nem coisas que falam), os personagens só se tocam ao entregar um objeto, e ninguém senta, deita ou sobe em nada.
+- **Coisa nova no catálogo** é código nosso, revisado: a ação entra em `catalogo.json` e em `atuacao.py`; o lugar, em `lugares.py`; o objeto, em `objetos.py`. Para olhar: `python -I motor3d/folha.py PASTA nome`.
+- **Código não entra.** `criar_cena` e `alterar_cena` recusam o campo `codigo`, e o motor recusa um pedido com qualquer campo ou valor que ele não conheça. Vídeo antigo que tenha código abre sem perder nada: o código não roda, e `verificar` traz o aviso `codigo_ignorado`. O campo continua no arquivo, vazio, para os vídeos já salvos abrirem.
 - **Segunda proteção:** depois de tudo aberto, uma trava do Python tira do motor a internet, os outros programas e os arquivos de fora. Não é uma parede do sistema operacional, mas nada que venha do vídeo é executado.
 - **Qualidade:** 1280 × 720 (`normal`). `GERADOR_3D=rascunho` desenha em 640 × 360. Trocar a qualidade não refaz o que já está pronto.
 - **Placa de vídeo:** sem memória livre, o trabalho espera até 15 minutos e avisa.
