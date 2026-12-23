@@ -79,6 +79,16 @@ test('reescrever: leva o pedido e o roteiro de hoje, troca as cenas e se desfaz;
   await p.pessoa('desfazer', { video, versaoLida: depois.versao, mudanca: depois.versao });
   assert.deepEqual((await p.guarda.ler(video)).cenas, antes.cenas);
 
+  // A voz que fica pronta no meio não é edição de ninguém: o roteiro novo entra.
+  const comVoz = Promise.withResolvers<void>();
+  porta = comVoz.promise;
+  const outro = await p.pessoa('reescrever_roteiro', { video, versaoLida: (await p.guarda.ler(video)).versao, pedido: 'com voz no meio' });
+  await p.gerar(video, 'vozes');
+  comVoz.resolve();
+  const entrou = await esperar(p, outro.dados);
+  assert.equal(entrou.estado, 'pronto', entrou.erro ?? '');
+  await p.pessoa('desfazer', { video, versaoLida: (await p.guarda.ler(video)).versao, mudanca: (await p.guarda.ler(video)).versao });
+
   t.mock.method(console, 'error', () => {});
   const solta = Promise.withResolvers<void>();
   porta = solta.promise;

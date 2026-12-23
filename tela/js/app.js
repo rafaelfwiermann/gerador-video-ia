@@ -1,0 +1,46 @@
+/** Começo da tela: liga no programa e troca de página conforme o endereço. */
+import { $, el, esc } from './base.js';
+import { fecharJanelinha } from './avisos.js';
+import { conectar } from './servidor.js';
+import { definirMenu } from './topo.js';
+import { telaEditor } from './telas/editor.js';
+import { telaMeus } from './telas/meus.js';
+
+definirMenu([{ id: 'meus', nome: 'Meus vídeos', endereco: '#/meus' }]);
+
+/** Cada tela recebe o lugar onde se desenha e devolve (ou não) o que fazer ao sair. */
+const ROTAS = [
+  [/^#\/video\/([\w-]+)$/, 'editor', telaEditor],
+  [/^/, 'meus', telaMeus],
+];
+
+let sair = null;
+let vez = 0;
+
+async function navegar() {
+  const minha = ++vez;
+  fecharJanelinha(false);
+  sair?.();
+  sair = null;
+  const [regra, nome, tela] = ROTAS.find(([r]) => r.test(location.hash));
+  const lugar = $('#tela');
+  lugar.className = `tela-${nome}`;
+  lugar.replaceChildren();
+  lugar.scrollTop = 0;
+  const aoSair = await tela(lugar, ...(regra.exec(location.hash) ?? []).slice(1));
+  if (minha === vez) sair = aoSair ?? null;
+  else aoSair?.();
+  if (minha === vez && document.activeElement === document.body) lugar.focus({ preventScroll: true });
+}
+
+try {
+  await conectar();
+  addEventListener('hashchange', navegar);
+  await navegar();
+} catch (erro) {
+  console.warn(erro);
+  const semEntrada = String(erro?.message) === '401';
+  $('#tela').replaceChildren(
+    el('div', 'vazio', `<h1>${semEntrada ? 'Abra pelo LIGAR.bat' : 'O programa não respondeu'}</h1><p>${esc(semEntrada ? 'Esta página só entra pelo atalho do programa. Feche esta aba e dê dois cliques em LIGAR.bat.' : 'Feche esta aba e dê dois cliques em LIGAR.bat para abrir de novo.')}</p>`),
+  );
+}
