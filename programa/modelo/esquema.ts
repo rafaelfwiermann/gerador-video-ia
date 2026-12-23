@@ -119,7 +119,10 @@ const Texto = z.strictObject({
   cor: Cor.nullable().default(null),
   fundo: z.boolean().default(false),
   lugar: Lugar.nullable().default(null),
-  entrada: z.enum(['sobe', 'aparece', 'cresce', 'nenhuma']).default('sobe'),
+  entrada: z
+    .enum(['sobe', 'aparece', 'cresce', 'digita', 'conta', 'nenhuma'])
+    .default('sobe')
+    .describe('digita: letra por letra; conta: o número sobe até o valor escrito'),
 });
 const Passos = z.strictObject({
   ...base,
@@ -180,6 +183,7 @@ const cenaBase = {
   elementos: z.array(Elemento).max(60).default([]),
   sons: z.array(Som).max(60).default([]),
   passagem: z.enum(['corte', 'escurece', 'desliza']).default('corte'),
+  ar: z.enum(['nenhum', 'vento', 'chuva', 'poeira', 'bolhas']).default('nenhum').describe('movimento leve por cima da imagem'),
   respiroAntes: Segundos.default(0.35),
   respiroDepois: Segundos.default(0.55),
   duracaoMinima: z.number().min(0).max(600).default(0).describe('segundos; a cena cresce se a fala precisar de mais'),

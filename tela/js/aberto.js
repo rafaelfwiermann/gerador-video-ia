@@ -19,6 +19,17 @@ export let atual = null;
 let pedidoAberto = 0;
 let lendo = null;
 
+/**
+ * O último aviso de cada trabalho. Uma leitura demora; se um trabalho termina no meio dela, a lista lida ainda diz
+ * "fazendo", e a tela ficaria presa em "gravando". Trabalho terminado não volta a andar, então o fim sempre vale.
+ */
+const avisados = new Map();
+const acabou = (t) => t !== undefined && !['esperando', 'fazendo'].includes(t.estado);
+function comAvisos(id, lidos) {
+  const novos = [...avisados.values()].filter((t) => t.video === id && !lidos.some((x) => x.id === t.id));
+  return [...lidos.map((t) => (acabou(avisados.get(t.id)) ? avisados.get(t.id) : t)), ...novos];
+}
+
 async function ler(id) {
   // As leituras são separadas; se o vídeo mudar no meio, as versões não batem e lê de novo.
   for (let vez = 0; vez < 6; vez++) {
@@ -42,7 +53,7 @@ async function ler(id) {
         linha: linha.dados,
         historico: historico.dados,
         proximo: video.proximo,
-        trabalhos: trabalhos.ok ? trabalhos.dados.trabalhos : [],
+        trabalhos: comAvisos(id, trabalhos.ok ? trabalhos.dados.trabalhos : []),
         montado,
       },
     };
@@ -88,7 +99,10 @@ async function alcancar(id, versao) {
 ouvir('video', ({ video, versao }) => alcancar(video, versao));
 /** O andamento da fila não muda o vídeo: só atualiza a lista de trabalhos. */
 ouvir('trabalho', (t) => {
-  if (!atual || atual.id !== t.video || t.tipo === 'quadros' || t.tipo === 'imagem') return;
+  if (t.tipo === 'quadros' || t.tipo === 'imagem') return;
+  avisados.set(t.id, t);
+  if (avisados.size > 200) avisados.delete(avisados.keys().next().value);
+  if (!atual || atual.id !== t.video) return;
   const outros = atual.trabalhos.filter((x) => x.id !== t.id);
   atual.trabalhos = [...outros, t];
   soltar('trabalho', t);
