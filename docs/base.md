@@ -7,11 +7,11 @@ Para quem vai fazer a tela ou ligar uma peça real. A tela e a IA usam **as mesm
 | Para | Faça |
 |---|---|
 | Usar | dois cliques em `LIGAR.bat` (abre a tela no Google Chrome); `DESLIGAR.bat` desliga |
-| Desenvolver | `npm ci`, depois `npm run ligar -- --sem-tela` |
+| Desenvolver | `npm ci`, `npm run navegador` e `npm run ligar -- --sem-tela` |
 | Conferir tudo | `npm run conferir` |
 | Dar o MCP ao Claude Code | `claude mcp add gerador-video -- node CAMINHO/programa/mcp/iniciar.ts` |
 
-Os vídeos ficam em `videos/`, fora do Git. A variável `GERADOR_PASTA` troca o lugar; use uma pasta temporária nos testes. Precisa de Node 24.12+, Google Chrome e FFmpeg.
+Os vídeos ficam em `videos/`, fora do Git. A variável `GERADOR_PASTA` troca o lugar; use uma pasta temporária nos testes. Precisa de Node 24.12+, Google Chrome (só para mostrar a tela) e FFmpeg. Os quadros são desenhados por outro navegador, sem janela, que o `LIGAR.bat` baixa na primeira vez ([regra](../CONTRIBUTING.md#navegador)).
 
 ## As regras que sustentam o resto
 

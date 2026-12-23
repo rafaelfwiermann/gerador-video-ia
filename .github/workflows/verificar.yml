@@ -33,6 +33,9 @@ jobs:
       - name: Instalar as peças do programa
         run: npm ci
 
+      - name: Baixar o navegador de desenho (chrome-headless-shell)
+        run: npm run navegador
+
       - name: Lint, tipos e testes do programa
         run: npm run conferir -- --tudo
 
