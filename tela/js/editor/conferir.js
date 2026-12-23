@@ -87,6 +87,12 @@ const TITULOS = {
   musica_alta: 'Música alta',
   sem_legenda: 'Legenda desligada',
   arquivo_trocado: 'Arquivo trocado',
+  acao_parecida: 'A ação será outra',
+  objeto_parecido: 'O objeto será outro',
+  lugar_parecido: 'O lugar será outro',
+  personagem_parecido: 'O desenho só tem pessoas',
+  acao_sem_personagem: 'Ação sem ninguém',
+  cena_lotada: 'Gente demais na cena',
 };
 /** Avisos iguais em muitas cenas viram um só. */
 const JUNTOS = {
