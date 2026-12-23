@@ -1,0 +1,110 @@
+{
+  "acoes": {
+    "bola_estoura": { "descricao": "a bola de neve gigante treme e estoura; quem faz a ação sai de dentro dela", "palavras": "(bola|avalanche).*(estoura|explode|arrebenta|desmancha)|(estoura|explode|arrebenta|sai).*(bola|avalanche)|sai de dentro da neve", "parecidas": "explo|estour" },
+    "bola_chega": { "descricao": "uma bola de neve gigante vem rolando e freia ao lado", "palavras": "bola de neve|avalanche|bola gigante", "parecidas": "desmoron|rolando|\\bneve (desce|responde|vem)" },
+    "sino_preso": { "descricao": "puxa a corda com força e o sino, congelado, não se mexe", "palavras": "(sino|corda).*(congelad|pres[oa]\\b|travad|nao (toca|sai|mexe|se mexe)|nada acontece|em vao|sem conseguir)|(tenta|em vao).*sino", "objeto": "sino" },
+    "toca_sino": { "descricao": "estica-se, puxa a corda e o sino toca", "palavras": "(toc|pux|balanc|\\bbat|badal|soa).*\\bsino\\b|(pux|\\bpeg|agarr|segur).*\\bcorda\\b", "objeto": "sino" },
+    "toca_sineta": { "descricao": "levanta a sineta de mão e balança", "palavras": "(toc|balanc|chacoalh|sacod|levant).*(sineta|sininho|campainha)", "objeto": "sineta" },
+    "entrega": { "descricao": "estende o que tem na mão e a outra pessoa pega", "palavras": "\\bentreg|\\boferec|presente(ia|ou)|\\bda (o|a|um|uma) (?!tchau|susto|pulo)|\\bpassa (o|a|um|uma) .* para", "parecidas": "\\bvende|\\bempresta|\\bdevolve|\\bserve\\b|\\bpaga\\b", "objeto": "pao" },
+    "morde": { "descricao": "dá uma mordida no pão e mastiga", "palavras": "\\bmord|\\bcom(e|endo|eu)\\b|mastig|devor|\\bprova (o|um) pao", "parecidas": "\\bbeb|\\blanch|\\bjant|\\balmoc|saborei", "objeto": "pao" },
+    "susto": { "descricao": "encolhe, pula de susto e o chapéu voa", "palavras": "susto|assust|espant|surpre|\\bpula para tras|arregal", "parecidas": "tropec|\\bcai\\b|escorreg|desmai" },
+    "festa": { "descricao": "pula com os braços para cima", "palavras": "\\bpul[ao]|comemor|\\bdanc|festej|\\bvibra|de alegria", "parecidas": "\\bcanta|\\babrac|\\bbeij|\\bbrinc|\\brodopi|\\bgira\\b|\\bvoa\\b" },
+    "grita": { "descricao": "puxa o ar e grita com as mãos em volta da boca", "palavras": "\\bgrit|\\bberra|chama alto|\\bassobi", "parecidas": "\\bdiscurs|\\banunci" },
+    "escuta": { "descricao": "leva a mão à orelha e escuta", "palavras": "\\bescut|\\bouv[ei]|\\borelha|presta atencao" },
+    "medo": { "descricao": "treme com as mãos perto do rosto", "palavras": "\\btrem[ei]|\\bmedo|\\bfrio\\b|\\bapavor|\\bescond", "parecidas": "\\brez|\\bimplor|\\bprotege" },
+    "ri": { "descricao": "ri balançando o corpo", "palavras": "\\bri\\b|\\brindo\\b|\\brisada|gargalh|\\bsorri" },
+    "triste": { "descricao": "abaixa a cabeça e suspira", "palavras": "\\bchor|\\btriste|abaixa a cabeca|desanim|\\bsuspir", "parecidas": "\\bcansad|\\bsenta|\\bajoelh|\\bdesist" },
+    "acena": { "descricao": "acena com a mão no alto", "palavras": "\\bacen|cumpriment|\\btchau\\b|\\bchama\\b", "parecidas": "\\bconvid|\\bsauda" },
+    "bravo": { "descricao": "põe as mãos na cintura e balança a cabeça", "palavras": "\\bbrav|\\birrit|cruza os bracos|\\breclam|\\bbriga|maos na cintura", "parecidas": "\\bchuta|\\bempurr|\\bluta|\\bdiscut" },
+    "pensa": { "descricao": "leva o dedo ao queixo e pensa", "palavras": "\\bpens|\\bcoca\\b|\\bduvid|\\bdesconfi|dedo no queixo", "parecidas": "\\bcalcul|\\bplanej|\\bdecid|\\blembr|\\bcont(a|ando) (o|a)s " },
+    "dorme": { "descricao": "fecha os olhos e cabeceia de sono", "palavras": "\\bdorm|cochil|fecha os olhos|bocej", "parecidas": "\\bdeita|\\bdescans" },
+    "aponta": { "descricao": "aponta com o dedo", "palavras": "\\bapont|\\bindica", "parecidas": "\\bcutuc|\\baperta" },
+    "segura": { "descricao": "levanta e mostra o que tem na mão", "palavras": "\\bsegur|\\bpeg(a|ando|ou)\\b|\\bcarreg|\\bergue|\\bempunh|\\blevanta (o|a|um|uma)\\b|\\bmostra (o|a|um|uma)\\b|\\btira (o|a|um|uma)\\b|\\bcom (o|um|a|uma) (pao|cesto|cesta|flor|caixa|presente|papel|carta|sineta)", "parecidas": "\\bcozinh|\\bamass|\\bvarre|\\bescrev|\\ble\\b|\\blendo|\\babre\\b|\\bfecha\\b|\\bcolhe|\\bplant|\\btrabalh|\\bconsert|\\bacende|\\bconstro|\\btoca\\b|\\bencosta" },
+    "sai": { "descricao": "vira e sai andando de cena", "palavras": "\\bsai(ndo)?\\b|vai embora|\\bfoge|\\bparte\\b|se afasta", "parecidas": "\\bsobe\\b|\\bdesce\\b|\\bsome\\b|\\bdesaparec" },
+    "chega": { "descricao": "entra em cena andando", "palavras": "\\bentra|\\bcheg|\\bvem\\b|\\bvolta\\b|\\banda(ndo)?\\b|\\bcorre|\\bcaminh|\\baproxim|\\bpasseia", "parecidas": "\\baparece|\\bsurge|\\bsegue\\b|\\batravess|\\bpersegu" },
+    "olha": { "descricao": "vira a cabeça e olha", "palavras": "\\bolh|\\bencar|\\bobserv|\\bprocur|\\bespi[ao]|\\bve\\b", "parecidas": "\\bexamin|\\bconfer|\\besper|\\bfareja|\\bcheira|\\bestud" },
+    "conversa": { "descricao": "fala mexendo as mãos", "palavras": "\\bconvers|\\bfala|\\bexplic|\\bcont(a|ando)\\b|\\bgesticul|\\bdiz\\b|\\brespond|\\bpergunt" }
+  },
+  "objetos": {
+    "sino": { "descricao": "sino grande no poste, com corda", "palavras": "\\bsino\\b" },
+    "pao": { "descricao": "pão comprido", "palavras": "\\bpa(o|es|ozinho)\\b|baguete|bisnaga", "parecidas": "\\bbolo\\b|\\bcomida|\\bbiscoito|\\bsanduiche|\\bmaca\\b|\\bfruta" },
+    "sineta": { "descricao": "sininho de mão", "palavras": "sineta|sininho|campainha", "parecidas": "apito|corneta|buzina" },
+    "cesto": { "descricao": "cesto de pão com alça", "palavras": "\\bcest[oa]", "parecidas": "\\bsacola|\\bbolsa|\\bmala\\b|\\bbalde|\\bmochila" },
+    "papel": { "descricao": "folha escrita", "palavras": "\\bpapel|\\bcarta\\b|\\bbilhete|\\blista\\b|\\bmapa\\b", "parecidas": "\\blivro|\\bjornal|\\bcaderno|\\bcartaz|\\bfoto" },
+    "flor": { "descricao": "flor vermelha com cabo", "palavras": "\\bflor(es)?\\b|\\brosa\\b|\\bbuque", "parecidas": "\\bplanta|\\bfolha\\b|\\bgalho" },
+    "caixa": { "descricao": "caixa de presente com laço", "palavras": "\\bcaixa|\\bpresente\\b|\\bembrulho|\\bpacote", "parecidas": "\\bbau\\b|\\btesouro|\\bbrinquedo" }
+  },
+  "lugares": {
+    "dentro": { "descricao": "dentro de casa: assoalho, janelas e mesa", "palavras": "\\bdentro d|\\bsala\\b|\\bcozinha|\\bquarto|\\binterior\\b|\\bescola\\b|\\bescritorio", "parecidas": "\\bcastelo|\\blaboratorio|\\bhospital|\\brestaurante|\\bmuseu|\\bbiblioteca|\\bnave" },
+    "farol": { "descricao": "praia com farol", "palavras": "\\bfarol\\b" },
+    "praia": { "descricao": "areia, pedras e mar", "palavras": "\\bpraia|\\bmar\\b|\\bilha|\\bporto\\b|\\boceano", "parecidas": "\\brio\\b|\\blago|\\bdeserto|\\bbarco|\\bnavio" },
+    "mirante": { "descricao": "deque de madeira no alto, com a vila lá embaixo", "palavras": "\\bmirante|\\bdeque|(topo|alto|cume) d[aeo]", "parecidas": "\\bvaranda|\\btelhado|\\bsacada|\\btorre\\b" },
+    "padaria": { "descricao": "rua da padaria, com a vitrine acesa", "palavras": "\\bpadaria|\\bloja\\b|\\bmercad", "parecidas": "\\bfeira|\\bbar\\b|\\bfarmacia|\\bbanco\\b" },
+    "morro": { "descricao": "pé do morro, com a encosta atrás", "palavras": "\\bmorro|\\bmontanha|\\bserra\\b|\\bcolina|\\bencosta", "parecidas": "\\bvulcao|\\bcaverna|\\bpenhasco" },
+    "vila": { "descricao": "rua com casas", "palavras": "\\bvila\\b|\\bcidade|\\brua\\b|\\bpraca|\\bcasas?\\b|\\bbairro|\\bcoreto", "parecidas": "\\bestacao|\\bavenida|\\bigreja|\\bprefeitura" },
+    "campo": { "descricao": "campo aberto com árvores", "palavras": "\\bcampo|\\bfazenda|\\bjardim|\\bparque|\\bfloresta|\\bbosque|\\bestrada|\\bquintal", "parecidas": "\\bsitio|\\bpomar|\\bselva|\\bmata\\b|\\bhorta" }
+  },
+  "direcoes": {
+    "sino": "\\bsino\\b",
+    "cima": "\\bcima|\\bceu\\b|\\balto\\b|\\bmontanha|\\bmorro|\\blua\\b|\\bestrela|\\bsol\\b",
+    "baixo": "\\bbaixo|\\bchao\\b|\\bpes\\b|\\brelogio|\\bpapel",
+    "lados": "\\blados\\b|\\bprocura|em volta|ao redor",
+    "tras": "\\btras\\b|\\batras",
+    "esquerda": "\\besquerda",
+    "direita": "\\bdireita"
+  },
+  "expressoes": {
+    "susto": "surpres|susto|assust|espant|arregal",
+    "pasmo": "pasm|admirad|incredul|sem reacao|boquiabert",
+    "medo": "\\bmedo|medros|preocup|apavor|desesper|aflit|nervos",
+    "triste": "trist|chor|desanim|decepcion|arrepend",
+    "bravo": "brav|irrit|zangad|furios|\\braiva",
+    "esforco": "esforc|\\bdor\\b|forca\\b|determin|concentrad",
+    "desconfiado": "desconfi|\\bduvid|pensativ|intrigad|confus",
+    "curioso": "curios|atent|interessad",
+    "orgulhoso": "orgulh|satisfeit|convencid|confiant|corajos",
+    "doce": "carinh|\\bdoce\\b|apaixonad|aliviad|tranquil",
+    "dormindo": "dormi|\\bsono|olhos fechados|cansad",
+    "feliz": "alegr|feliz|sorr|content|risonh|animad|empolgad|divertid",
+    "calmo": "calm|\\bserio|\\bseria\\b|neutr|normal"
+  },
+  "pessoas": {
+    "tipos": {
+      "menina": { "palavras": "\\bmenina|\\bgarota\\b", "corpo": "baixo", "escala": 0.8, "cabelo": "trancas" },
+      "menino": { "palavras": "\\bmenino|\\bgaroto\\b|\\bcrianca|\\bneto\\b|\\bbebe\\b", "corpo": "baixo", "escala": 0.8, "cabelo": "curto" },
+      "idosa": { "palavras": "\\bidosa|\\bvelha\\b|\\bvelhinha|\\bsenhora|\\bvovo\\b|\\bavó\\b", "corpo": "baixo", "escala": 1.0, "cabelo": "coque", "idoso": true },
+      "idoso": { "palavras": "\\bidoso|\\bvelho\\b|\\bvelhinho|\\bsenhor\\b|\\bavô\\b", "corpo": "alto", "escala": 0.96, "cabelo": "careca", "idoso": true },
+      "mulher": { "palavras": "\\bmulher|\\bmoca\\b|\\bdona\\b|\\bpadeira|\\bprofessora|\\bmae\\b|\\btia\\b", "corpo": "baixo", "escala": 1.16, "cabelo": "longo" },
+      "homem": { "palavras": "\\bhomem|\\bmoco\\b|\\bseu\\b|\\bpadeiro|\\bprofessor\\b|\\bpai\\b|\\btio\\b|\\brapaz", "corpo": "alto", "escala": 1.0, "cabelo": "curto" }
+    },
+    "cabelo": {
+      "careca": "\\bcareca|sem cabelo|\\bcalvo",
+      "trancas": "\\btranca|\\bmaria chiquinha",
+      "coque": "\\bcoque",
+      "cacheado": "\\bcach|\\bcresp|\\bblack power|\\benrolad",
+      "longo": "\\bcabelos? (comprid|long)|\\bcabeluda",
+      "curto": "\\bcabelos? curt"
+    },
+    "chapeu": {
+      "lenco": "lenco( [a-z]+)? (na|de|no) (cabeca|cabelo)",
+      "gorro": "\\bgorro|\\btouca(?! de (pad|coz))|\\bboina",
+      "bone": "\\bbone\\b",
+      "padeiro": "\\bpadeir[oa]|\\bcozinheir[oa]|\\bchef\\b",
+      "aba": "\\bchapeu"
+    },
+    "traje": {
+      "avental": "\\bavental|\\bpadeir[oa]|\\bcozinheir[oa]",
+      "vestido": "\\bvestido|\\bsaia\\b",
+      "listrada": "\\blistr",
+      "casaco": "\\bcasaco|\\bjaqueta|\\bpaleto|\\bcapa\\b|\\bcardiga",
+      "camisa": "\\bcamis|\\bblusa|\\buniforme"
+    },
+    "bigode": "\\bbigod",
+    "barba": "\\bbarb(a|udo)\\b",
+    "oculos": "\\boculos",
+    "lenco": "\\bcachecol|lenco( [a-z]+)? (no|de|ao) pescoco|\\bgravata",
+    "pele": { "#8a5236": "\\bnegr[ao]\\b|pele escura|\\bpret[ao]\\b(?= de pele)", "#c98d62": "\\bmoren[ao]|\\bpard[ao]\\b|pele marrom", "#ffd9b8": "pele clara|\\bpalid|\\bruiv" },
+    "corDoCabelo": { "#e8bd59": "\\bloir", "#c4552b": "\\bruiv", "#dcd8e2": "cabelos? (bem )?(branc|grisalh)|\\bgrisalh|bigode branc|barba branc", "#251a22": "cabelos? pret", "#5a3421": "cabelos? castanh" },
+    "cores": { "#d8322e": "\\bvermelh", "#2f6fa8": "\\bazu(l|is)\\b", "#3f8f5a": "\\bverde", "#f0b429": "\\bamarel", "#8a3fa8": "\\brox|\\blilas", "#e0729a": "\\brosa\\b", "#d9772b": "\\blaranj", "#8a5a3c": "\\bmarrom", "#4a4a58": "\\bpret|\\bcinza", "#efe6d6": "\\bbranc|\\bbege|\\bcreme" }
+  }
+}

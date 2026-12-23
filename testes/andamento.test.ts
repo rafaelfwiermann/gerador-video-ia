@@ -19,7 +19,9 @@ async function comTres(t: Parameters<typeof programaDeTeste>[0]) {
       async animar(pedido, ctx) {
         motor.desenhou++;
         await motor.segurar;
-        if (motor.quebrar.has(pedido.lugar)) throw new Error(`não achei ${pedido.lugar}`);
+        // Cada cena termina dizendo o próprio nome.
+        const cena = pedido.falas[0]?.palavras.at(-1)?.texto.replace('.', '') ?? '';
+        if (motor.quebrar.has(cena)) throw new Error(`não achei ${cena}`);
         return base.motor3d.animar(pedido, ctx);
       },
     },

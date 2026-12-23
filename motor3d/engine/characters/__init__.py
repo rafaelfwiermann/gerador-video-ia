@@ -34,7 +34,7 @@ def _palette(m, cast):
         data[j, 0] = (
             _STYLES.index(spec.style),
             7 if hasattr(expression, 'linhas') else _EXPRESSIONS.index(expression),
-            cast.index(spec) + 1 if spec in cast else 0,
+            spec.flags,
         )
         if hasattr(expression, 'linhas'):
             data[j, 9:] = expression.linhas()

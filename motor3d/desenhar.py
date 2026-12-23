@@ -3,7 +3,7 @@
 Entrada (JSON): {"pedido": PedidoDeAnimacao, "largura": 640, "altura": 360, "amostras": 2}
 Saida: uma linha "QUADRO n total" de tempos em tempos. Erro que a pessoa entende sai como "ERRO: ...".
 
-O pedido so tem dados. Nada dele e executado: quem monta a cena e sempre cena_pronta.py.
+O pedido so tem itens do catalogo, numeros, cores e as palavras ditas. Nada dele e executado.
 """
 import json
 import subprocess
@@ -13,23 +13,8 @@ from pathlib import Path
 AQUI = Path(__file__).resolve().parent
 sys.path.insert(0, str(AQUI))
 
+from catalogo import PedidoRecusado, conferir  # noqa: E402
 from isolamento import travar  # noqa: E402
-
-CAMPOS = {
-    "formato", "largura", "altura", "quadrosPorSegundo", "quadros", "duracao",
-    "lugar", "hora", "clima", "cenario", "personagens", "falas", "acoes", "camera",
-}  # fmt: skip
-
-
-class PedidoRecusado(Exception):
-    pass
-
-
-def conferir(pedido):
-    """So entram os campos conhecidos. Um campo a mais (como codigo) recusa o pedido inteiro."""
-    estranhos = sorted(set(pedido) - CAMPOS)
-    if estranhos:
-        raise PedidoRecusado(f"o pedido trouxe o que o motor nao aceita: {', '.join(estranhos)}")
 
 
 def principal():

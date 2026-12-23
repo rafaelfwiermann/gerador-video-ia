@@ -216,7 +216,7 @@ export const Bloco = z.strictObject({
 });
 export const Animacao = z.strictObject({
   lugar: z.string().max(200).default('').describe('por exemplo: praça do coreto'),
-  hora: z.enum(['manha', 'tarde', 'noite']).nullable().default(null),
+  hora: z.enum(['manha', 'tarde', 'entardecer', 'noite']).nullable().default(null),
   clima: z.enum(['limpo', 'neve', 'vento', 'chuva']).nullable().default(null),
   cenario: z.string().max(3000).default('').describe('o resto da descrição do lugar'),
   acoes: z.array(Acao).max(100).default([]),

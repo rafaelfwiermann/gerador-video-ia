@@ -10,6 +10,7 @@ import { esperarPlaca, motor3d, motorInstalado, pythonDoMotor, tamanhoDoDesenho 
 import type { PedidoDeAnimacao } from '../programa/encaixes/tipos.ts';
 import { impressaoDoArquivo } from '../programa/guarda/midias.ts';
 import { OPERACOES } from '../programa/operacoes/index.ts';
+import { aparencia } from '../programa/modelo/catalogo.ts';
 import { rodar } from '../programa/processo.ts';
 import { encaixesDeTeste, pastaTemporaria, programaDeTeste, recusa } from './apoio.ts';
 
@@ -80,6 +81,24 @@ test('pedido com código mandado direto ao motor é recusado sem rodar nada', { 
   assert.deepEqual(await readdir(pasta), [], 'nem o vídeo começou a ser gravado');
 });
 
+test('o motor só aceita itens do catálogo: texto solto, campo a mais ou valor estranho recusam o pedido', { skip: semPython }, async (t) => {
+  const pasta = await pastaTemporaria(t);
+  const [lia] = pedido().personagens;
+  const [acao] = pedido().acoes;
+  const errados = [
+    { ...pedido(), lugar: 'praça do coreto' },
+    { ...pedido(), cenario: 'texto livre' },
+    { ...pedido(), acoes: [{ ...acao, nome: 'pilota um foguete' }] },
+    { ...pedido(), acoes: [{ ...acao, detalhe: 'x' }] },
+    { ...pedido(), personagens: [{ ...lia, cor: 'azul' }] },
+    { ...pedido(), personagens: [{ ...lia, escala: 50 }] },
+    { ...pedido(), falas: 'x' },
+  ];
+  const respostas = errados.map((p) => spawnSync(python ?? '', ['-I', '-B', DESENHAR], { input: JSON.stringify({ pedido: p, largura: 64, altura: 64, amostras: 1 }), encoding: 'utf8', cwd: pasta, windowsHide: true }));
+  assert.deepEqual(respostas.map((r) => [r.status, r.stderr.startsWith('ERRO: ')]), errados.map(() => [3, true]));
+  assert.deepEqual(await readdir(pasta), []);
+});
+
 test('o motor não tem nenhum jeito de executar texto', async () => {
   const pastaDoMotor = fileURLToPath(new URL('../motor3d/', import.meta.url));
   const arquivos = (await readdir(pastaDoMotor, { recursive: true })).filter((a) => a.endsWith('.py'));
@@ -140,14 +159,16 @@ const pedido = (mais: Partial<PedidoDeAnimacao> = {}): PedidoDeAnimacao => ({
   quadrosPorSegundo: 30,
   quadros: 12,
   duracao: 0.4,
-  lugar: 'praça',
+  lugar: 'vila',
+  neve: false,
+  sino: false,
+  sinoCongelado: false,
   hora: 'noite',
   clima: 'chuva',
-  cenario: '',
-  personagens: [{ id: 'lia', papel: 'personagem', aparencia: '', roupa: '', cor: '#2f7f9e', jeito: '' }],
-  falas: [{ id: 'f1', personagem: 'lia', texto: 'Ó!', inicio: 0.1, fim: 0.3, palavras: [{ texto: 'Ó!', inicio: 0.1, fim: 0.3 }] }],
-  acoes: [{ id: 'a1', personagem: 'lia', acao: 'acena', detalhe: '', expressao: 'alegre', entra: 0.1, sai: null }],
-  camera: [{ id: 'k1', plano: 'de_baixo', movimento: 'gira', alvo: 'lia', entra: 0 }],
+  personagens: [{ id: 'lia', narra: false, ...aparencia({ id: 'lia', nome: 'Lia', aparencia: 'menina de tranças', roupa: '', cor: '#2f7f9e' }) }],
+  falas: [{ personagem: 'lia', inicio: 0.1, fim: 0.3, palavras: [{ texto: 'Ó!', inicio: 0.1, fim: 0.3 }] }],
+  acoes: [{ personagem: 'lia', nome: 'acena', expressao: 'feliz', objeto: null, para: null, entra: 0.1, sai: null }],
+  camera: [{ plano: 'de_baixo', movimento: 'gira', alvo: 'lia', entra: 0 }],
   ...mais,
 });
 

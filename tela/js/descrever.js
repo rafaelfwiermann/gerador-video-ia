@@ -15,7 +15,7 @@ export const CAMERAS_DA_FOTO = {
 };
 export const PLANOS = { geral: 'Aberta', medio: 'Média', perto: 'Perto', detalhe: 'Detalhe', de_baixo: 'De baixo' };
 export const MOVIMENTOS = { parada: 'Parada', aproxima: 'Aproxima', afasta: 'Afasta', acompanha: 'Seguindo', gira: 'Gira' };
-export const HORAS = { manha: 'Manhã', tarde: 'Tarde', noite: 'Noite' };
+export const HORAS = { manha: 'Manhã', tarde: 'Tarde', entardecer: 'Entardecer', noite: 'Noite' };
 export const CLIMAS = { limpo: 'Limpo', neve: 'Neve', vento: 'Vento', chuva: 'Chuva' };
 export const TRILHAS = { narracao: 'Narração', personagens: 'Falas', efeitos: 'Efeitos', musica: 'Música' };
 export const NOMES_DE_COR = { '#ffffff': 'branco', '#1c2321': 'preto', '#f2c84b': 'amarelo', '#ff6f4e': 'laranja', '#8ed0a4': 'verde', '#8fc7ea': 'azul' };

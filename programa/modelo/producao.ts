@@ -1,40 +1,40 @@
 /** O que o motor 3D recebe e se o bloco pronto ainda vale para a cena de hoje. */
 import type { PedidoDeAnimacao } from '../encaixes/tipos.ts';
-import { QUADROS_POR_SEGUNDO, TAMANHOS, type CenaAnimada, type Video } from './esquema.ts';
+import { acaoPronta, aparencia, cenarioPronto, simples } from './catalogo.ts';
+import { QUADROS_POR_SEGUNDO, TAMANHOS, type CenaAnimada, type Personagem, type Video } from './esquema.ts';
 import { impressao } from './impressao.ts';
 import { instanteDe, tempoDaCena } from './tempo.ts';
 
 export function pedidoDeAnimacao(video: Video, cena: CenaAnimada): PedidoDeAnimacao {
   const noTempo = tempoDaCena(video, cena);
   const usados = new Set([...cena.falas.map((f) => f.personagem), ...cena.animacao.acoes.map((a) => a.personagem)]);
+  const elenco = video.personagens.filter((p) => usados.has(p.id));
   return {
     formato: video.formato,
     ...TAMANHOS[video.formato],
     quadrosPorSegundo: QUADROS_POR_SEGUNDO,
     quadros: Math.round(noTempo.duracao * QUADROS_POR_SEGUNDO),
     duracao: noTempo.duracao,
-    lugar: cena.animacao.lugar,
-    hora: cena.animacao.hora,
-    clima: cena.animacao.clima,
-    cenario: cena.animacao.cenario,
-    personagens: video.personagens
-      .filter((p) => usados.has(p.id))
-      .map(({ id, papel, aparencia, roupa, cor, jeito }) => ({ id, papel, aparencia, roupa, cor, jeito })),
-    falas: noTempo.falas.map(({ id, personagem, texto, inicio, fim, palavras }) => ({
-      id,
-      personagem,
-      texto,
-      inicio,
-      fim,
-      palavras,
-    })),
+    hora: cena.animacao.hora ?? 'tarde',
+    clima: cena.animacao.clima ?? 'limpo',
+    ...cenarioPronto(cena.animacao),
+    personagens: elenco.map((p) => ({ id: p.id, narra: p.papel === 'narrador', ...aparencia(p) })),
+    falas: noTempo.falas.map(({ personagem, inicio, fim, palavras }) => ({ personagem, inicio, fim, palavras })),
     acoes: cena.animacao.acoes.map((a) => ({
-      ...a,
+      personagem: a.personagem,
+      ...acaoPronta(a, elenco),
       entra: instanteDe(noTempo, a.id) ?? 0,
       sai: instanteDe(noTempo, a.id, 'sai'),
     })),
-    camera: cena.animacao.camera.map((c) => ({ ...c, entra: instanteDe(noTempo, c.id) ?? 0 })),
+    camera: cena.animacao.camera.map((c) => ({ plano: c.plano, movimento: c.movimento, alvo: alvoDaCamera(c.alvo, elenco), entra: instanteDe(noTempo, c.id) ?? 0 })),
   };
+}
+
+/** Um personagem (pelo id ou pelo nome), o sino ou ninguém em especial. */
+function alvoDaCamera(texto: string, elenco: Personagem[]): string | null {
+  const alvo = simples(texto).trim();
+  if (!alvo) return null;
+  return elenco.find((p) => p.id === alvo || simples(p.nome) === alvo)?.id ?? (/\bsino\b/.test(alvo) ? 'sino' : null);
 }
 
 export const blocoVale = (video: Video, cena: CenaAnimada): boolean =>
