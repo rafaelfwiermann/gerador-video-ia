@@ -276,6 +276,38 @@ def _dentro(m, neve, largura):
         bola(m, V(-0.8 + 0.8 * i, 1.42, -3.8), (0.3, 0.2, 0.22), cor("#d79a4e"), k=80)
 
 
+def _luz(m, p, r=0.11):
+    """Lampada acesa: o mesmo material das janelas."""
+    m.ball(p, (r, r, r), 46, n=9, m=6)
+
+
+def noite_na_vila(m, variante):
+    """A noite da vila era uma parede escura igual em toda cena: aqui entram as luzes, em tres arranjos."""
+    if variante == 0:      # festa na rua: bandeirinhas acesas entre dois postes
+        for x in (-4.4, 4.4):
+            m.rod(V(x, 0, -3.2), V(x, 3.9, -3.2), 0.07, 35)
+        for i in range(17):
+            x = -4.4 + 0.55 * i
+            y = 3.85 - 0.75 * (1 - (x / 4.4) ** 2)
+            _luz(m, V(x, y, -3.2))
+            if i < 16:
+                m.rod(V(x, y + 0.1, -3.2), V(x + 0.55, 3.95 - 0.75 * (1 - ((x + 0.55) / 4.4) ** 2), -3.2), 0.012, 35, 0, 5)
+    elif variante == 1:      # porta acesa, com um lampiao de cada lado
+        m.box(V(0, 1.05, -4.33), (1.0, 1.95, 0.06), 46)
+        for x in (-1.15, 1.15):
+            lantern(m, V(x, 2.55, -4.15))
+        for x in (-3.9, 4.2):
+            lantern(m, V(x, 1.9, -2.8))
+            m.rod(V(x, 0, -2.8), V(x, 1.55, -2.8), 0.06, 35)
+    else:      # arvore iluminada de um lado, lampiao do outro
+        arvore(m, V(-3.6, 0, -3.3), 3.9, "#3f8a63", 1)
+        for i in range(14):
+            a = 2.4 * i
+            _luz(m, V(-3.6 + 1.0 * cos(a), 2.3 + 0.13 * i, -3.3 + 0.9 * max(sin(a), 0.45)), 0.075)
+        m.rod(V(3.7, 0, -3.0), V(3.7, 3.0, -3.0), 0.07, 35)
+        lantern(m, V(3.7, 3.3, -3.0))
+
+
 LUGARES = dict(
     padaria=lambda m, neve, largura: _rua(m, neve, largura, True),
     vila=lambda m, neve, largura: _rua(m, neve, largura, False),

@@ -11,7 +11,7 @@ from engine.camera import Shot
 from engine.core import V, ease, lerp, roll, rot, unit, up
 from engine.scene import Scene
 from formas import bola, cor, mola
-from lugares import LUGARES
+from lugares import LUGARES, noite_na_vila
 from objetos import ALTURA_DO_SINO, NA_MAO, baguete, bola_neve, corda, ondas, poeira, ponta_do_badalo, poste_do_sino, restos_da_bola, sineta, sino, torroes
 
 ESPACO, RAIO = 2.2, 1.55
@@ -115,6 +115,9 @@ class CenaPronta:
     # ---------- desenho ----------
     def mundo(self, m):
         LUGARES[self.pedido["lugar"]](m, self.neve, self.largura)
+        if self.pedido["lugar"] == "vila" and self.pedido["hora"] == "noite":
+            # O arranjo sai do que se fala na cena: o mesmo pedido desenha sempre igual.
+            noite_na_vila(m, sum(len(p["texto"]) for f in self.pedido["falas"] for p in f["palavras"]) % 3)
         if self.sino is not None:
             poste_do_sino(m, self.sino, self.neve)
 
