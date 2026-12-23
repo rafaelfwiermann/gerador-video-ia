@@ -34,7 +34,17 @@ interface Interno {
 const VAGAS: Record<Faixa, number> = { pesada: 1, leve: 2 };
 const LEMBRAR = 200;
 
+/** Uma voz ou um desenho, pela impressão do pedido. Quem fica pronto sai da lista. */
+export interface PecaEmObra {
+  estado: 'fazendo' | 'falhou';
+  erro: string | null;
+  comecou: number;
+}
+
 export class Fila {
+  readonly pecas = new Map<string, PecaEmObra>();
+  /** Segundos de máquina para cada segundo de vídeo. Começa com o medido nos testes e se acerta com o uso. */
+  readonly ritmo = { voz: 1, desenho: 2 };
   readonly eventos = new EventEmitter<{ mudou: [Trabalho] }>();
   readonly #todos = new Map<string, Interno>();
   readonly #pastaBase: string;
@@ -79,6 +89,23 @@ export class Fila {
       ({ dados: d, cobre }) => d.video === video && d.tipo === tipo && (d.estado === 'esperando' || d.estado === 'fazendo') && pedidos.every((p) => cobre.has(p)),
     );
     return achado && { ...achado.dados };
+  }
+
+  /** Faz uma peça anotando como ela vai. `duracao`, se já se sabe, é a dela no vídeo, em segundos. */
+  async peca<T extends { duracao: number }>(tipo: 'voz' | 'desenho', pedido: string, sinal: AbortSignal, fazer: () => Promise<T>): Promise<T> {
+    const comecou = Date.now();
+    this.pecas.set(pedido, { estado: 'fazendo', erro: null, comecou });
+    try {
+      const feita = await fazer();
+      this.pecas.delete(pedido);
+      const medido = (Date.now() - comecou) / 1000 / Math.max(feita.duracao, 0.1);
+      this.ritmo[tipo] = (this.ritmo[tipo] + medido) / 2;
+      return feita;
+    } catch (erro) {
+      if (sinal.aborted) this.pecas.delete(pedido);
+      else this.pecas.set(pedido, { estado: 'falhou', erro: erro instanceof Error ? erro.message : String(erro), comecou });
+      throw erro;
+    }
   }
 
   /** Espera terminar, mas no máximo `ms`. Devolve o estado do momento. */

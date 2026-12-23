@@ -101,6 +101,7 @@ const Foto = z.strictObject({
   tipo: z.literal('foto'),
   midia: Id,
   camera: z.enum(['aproxima', 'afasta', 'direita', 'esquerda', 'parada']).default('aproxima'),
+  zoom: z.number().min(1).max(3).default(1).describe('1 mostra a foto inteira no quadro; aproxima em volta do foco'),
   foco: z.strictObject({ x: z.number().min(0).max(100), y: z.number().min(0).max(100) }).default({ x: 50, y: 50 }),
 });
 const VideoReal = z.strictObject({
