@@ -8,6 +8,8 @@ export interface OpcoesDoProcesso {
   ambiente?: NodeJS.ProcessEnv;
   /** Texto entregue na entrada do programa. */
   entrada?: string;
+  /** Recebe cada pedaço da saída assim que ele chega. */
+  aoVivo?: (pedaco: string) => void;
 }
 
 function encerrarComFilhos(pid: number): void {
@@ -22,7 +24,7 @@ function encerrarComFilhos(pid: number): void {
 }
 
 export function rodar(programa: string, args: string[], opcoes: OpcoesDoProcesso): Promise<{ saida: string; erros: string }> {
-  const { pasta, sinal, limiteMs = 120_000, ambiente = process.env, entrada } = opcoes;
+  const { pasta, sinal, limiteMs = 120_000, ambiente = process.env, entrada, aoVivo } = opcoes;
   return new Promise((pronto, falhou) => {
     sinal?.throwIfAborted();
     const p = spawn(programa, args, {
@@ -48,7 +50,10 @@ export function rodar(programa: string, args: string[], opcoes: OpcoesDoProcesso
     const cancelar = () => parar(new DOMException('Cancelado', 'AbortError'));
     const relogio = setTimeout(() => parar(new Error(`Passou de ${limiteMs / 1000} segundos e foi interrompido.`)), limiteMs);
     sinal?.addEventListener('abort', cancelar, { once: true });
-    p.stdout.on('data', (d: string) => (saida += d));
+    p.stdout.on('data', (d: string) => {
+      saida += d;
+      aoVivo?.(d);
+    });
     p.stderr.on('data', (d: string) => (erros = (erros + d).slice(-20_000)));
     p.on('error', (e) => (motivo ??= e));
     p.on('close', (codigo) => {

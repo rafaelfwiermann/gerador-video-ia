@@ -59,6 +59,9 @@ export function problemas(video: Video): Problema[] {
       } else if (bloco?.deMentira) {
         novo('arrumar', 'animacao_de_teste', `A animação da ${nome} é a de teste.`, 'Ligue o motor 3D real e gere de novo.', { cena: cena.id });
       }
+      if (cena.animacao.codigo) {
+        novo('olhar', 'codigo_ignorado', `A ${nome} foi feita com código, que o programa não usa mais. O desenho é montado pelas ações, câmera e lugar.`, 'Confira se a cena continua como você quer; mude as ações se precisar.', { cena: cena.id });
+      }
     } else if (!cena.elementos.length) {
       novo('arrumar', 'cena_vazia', `Não aparece nada na ${nome}.`, 'Coloque uma foto, um texto ou outro elemento com alterar_cena.', { cena: cena.id });
     }

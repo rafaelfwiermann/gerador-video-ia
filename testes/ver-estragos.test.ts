@@ -1,5 +1,6 @@
 /** Achados da revisão do PR #33: cada teste falhava antes da correção. */
 import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -45,6 +46,44 @@ test('foto usada dentro de uma cena em HTML vai junto para os quadros e o MP4', 
   const arquivo = (await p.guarda.ler(video)).midias[0]?.arquivo ?? assert.fail();
   await p.ia('alterar_cena', { video, versaoLida: 2, cena: 'c2', elementos: [{ id: 'h', tipo: 'html', codigo: `<img src="${arquivo}">` }] });
   assert.ok(montarHtml(await p.guarda.ler(video)).arquivos.includes(arquivo));
+});
+
+test('aprovação retirada enquanto o MP4 é gerado: o arquivo não é entregue; mudar o vídeo não atrapalha a versão aprovada', async (t) => {
+  t.mock.method(console, 'error', () => {});
+  let comecou = Promise.withResolvers<void>();
+  let porta = Promise.withResolvers<void>();
+  const exportador = {
+    nome: 'MP4 de teste',
+    deMentira: false,
+    async exportar(_: unknown, ctx: { pasta: string }) {
+      comecou.resolve();
+      await porta.promise;
+      const arquivo = join(ctx.pasta, 'final.mp4');
+      await writeFile(arquivo, 'mp4');
+      return { arquivo };
+    },
+  };
+  const p = await programaDeTeste(t, encaixesDeTeste({ exportador }));
+  const { id: video } = await p.guarda.criar(videoDoSino(), 'ia');
+  await p.ia('alterar_cena', { video, versaoLida: 1, cena: 'c2', elementos: [{ id: 'z', tipo: 'texto', papel: 'frase', texto: 'Oi' }] });
+  await p.gerar(video, 'vozes');
+  const { versao } = await p.guarda.ler(video);
+  const gerarE = async (noMeio: () => Promise<unknown>) => {
+    comecou = Promise.withResolvers<void>();
+    porta = Promise.withResolvers<void>();
+    await p.pessoa('aprovar', { video, versaoLida: versao, oQue: 'video' });
+    const { dados } = await p.ia('gerar', { video, oQue: 'mp4' });
+    await comecou.promise;
+    await noMeio();
+    porta.resolve();
+    return p.fila.esperar((dados['trabalho'] as { id: string }).id, 5000);
+  };
+  const retirada = await gerarE(() => p.pessoa('retirar_aprovacao', { video, oQue: 'video' }));
+  assert.deepEqual([retirada.estado, /aprovar/.test(retirada.erro ?? '')], ['falhou', true]);
+  assert.equal(existsSync(join(p.guarda.pasta(video), 'exportados')), false, 'nenhum arquivo entregue');
+
+  const mudada = await gerarE(() => p.pessoa('ajustar_video', { video, versaoLida: versao, titulo: 'Outro nome' }));
+  assert.deepEqual([mudada.estado, mudada.resultado?.['versao']], ['pronto', versao]);
 });
 
 test('arquivo trocado depois de aprovar, com o MP4 na fila, impede o MP4', async (t) => {
