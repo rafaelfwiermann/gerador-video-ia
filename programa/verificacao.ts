@@ -84,7 +84,7 @@ export function problemas(video: Video): Problema[] {
       novo('arrumar', 'cena_vazia', `Não aparece nada na ${nome}.`, 'Coloque uma foto, um texto ou outro elemento com alterar_cena.', { cena: cena.id });
     }
     if (cenasSemFoto.includes(cena)) {
-      novo('olhar', 'sem_foto', `A ${nome} ainda não tem a foto pedida: "${cena.tipo === 'imagens_reais' ? cena.busca.split('|')[0]?.trim() : ''}".`, 'Use produzir para o programa procurar, ou escolha uma com buscar_imagens.', { cena: cena.id });
+      novo('olhar', 'sem_foto', `A ${nome} ainda não tem a foto pedida: "${cena.tipo === 'imagens_reais' ? cena.busca.split('|').at(-1)?.trim() : ''}".`, 'Use produzir para o programa procurar, ou escolha uma com buscar_imagens.', { cena: cena.id });
     }
     if (noTempo.duracao < 1.2) {
       novo('olhar', 'cena_curta', `A ${nome} dura só ${noTempo.duracao} s.`, 'Aumente duracaoMinima.', { cena: cena.id });

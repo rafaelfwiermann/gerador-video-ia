@@ -55,7 +55,10 @@ export function criarRede({ pasta, buscador = fetch, agora = Date.now, pausa = 3
 
   async function podePedir(fonte: Fonte, sinal: AbortSignal) {
     const ate = (await lerEsperas())[fonte.id] ?? 0;
-    if (ate > agora()) throw new FalhaDaFonte(`${fonte.nome} pediu para esperar; volta em ${falta(ate - agora())}.`, true);
+    const pausaPedida = ate - agora();
+    if (pausaPedida > MAIOR_ESPERA) throw new FalhaDaFonte(`${fonte.nome} pediu para esperar; volta em ${falta(pausaPedida)}.`, true);
+    // Poucos segundos: melhor aguardar do que deixar o vídeo sem foto.
+    if (pausaPedida > 0) await esperar(pausaPedida, undefined, { signal: sinal });
     const vezes = (recentes.get(fonte.id) ?? []).filter((t) => t > agora() - 60_000);
     if (vezes.length >= fonte.porMinuto) {
       const ms = (vezes[0] as number) + 60_000 - agora();
@@ -138,7 +141,13 @@ export function criarRede({ pasta, buscador = fetch, agora = Date.now, pausa = 3
         for (let tentativa = 0; ; tentativa++) {
           sinal.throwIfAborted();
           await podePedir(fonte, sinal);
-          r = await abrir(fonte, url, hosts, sinal, chave);
+          try {
+            r = await abrir(fonte, url, hosts, sinal, chave);
+          } catch (erro) {
+            // Pediu uma pausa: na volta, podePedir aguarda se for curta e desiste se for longa.
+            if (tentativa === 0 && erro instanceof FalhaDaFonte && erro.limite) continue;
+            throw erro;
+          }
           const partes: Uint8Array[] = [];
           for await (const p of pedacos(r, fonte, MAIOR_RESPOSTA)) partes.push(p);
           try {
