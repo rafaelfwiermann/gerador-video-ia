@@ -9,5 +9,6 @@ O dono não programa: escreva issues e PRs em português simples. O fluxo comple
 - Na pasta principal há trabalho de outros ajudantes: nada de `git add .`/`-A`, `clean`, `stash`, `reset --hard` ou troca de branch nela.
 - Adicione arquivos um a um e confira a lista antes do commit.
 - Nunca publique segredo, e-mail ou caminho com nome de usuário. Nunca torne o repositório público.
+- **Nunca abra Chrome, Edge ou Chromium completos em teste ou automação:** o Windows conta senha errada e bloqueia a conta. Use só `navegadorDeDesenho()`, de `programa/chrome.ts`. Detalhes no [CONTRIBUTING.md](CONTRIBUTING.md#navegador).
 - Todo PR leva a prova do teste.
 - Código, textos, telas e arte do PANDORA não entram: a licença proíbe venda. Ele é só inspiração.

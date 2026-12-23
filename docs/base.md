@@ -7,11 +7,11 @@ Para quem vai fazer a tela ou ligar uma peça real. A tela e a IA usam **as mesm
 | Para | Faça |
 |---|---|
 | Usar | dois cliques em `LIGAR.bat` (abre a tela no Google Chrome); `DESLIGAR.bat` desliga |
-| Desenvolver | `npm ci`, depois `npm run ligar -- --sem-tela` |
+| Desenvolver | `npm ci`, `npm run navegador` e `npm run ligar -- --sem-tela` |
 | Conferir tudo | `npm run conferir` |
 | Dar o MCP ao Claude Code | `claude mcp add gerador-video -- node CAMINHO/programa/mcp/iniciar.ts` |
 
-Os vídeos ficam em `videos/`, fora do Git. A variável `GERADOR_PASTA` troca o lugar; use uma pasta temporária nos testes. Precisa de Node 24.12+, Google Chrome e FFmpeg.
+Os vídeos ficam em `videos/`, fora do Git. A variável `GERADOR_PASTA` troca o lugar; use uma pasta temporária nos testes. Precisa de Node 24.12+, Google Chrome (só para mostrar a tela) e FFmpeg. Os quadros são desenhados por outro navegador, sem janela, que o `LIGAR.bat` baixa na primeira vez ([regra](../CONTRIBUTING.md#navegador)).
 
 ## As regras que sustentam o resto
 
@@ -86,6 +86,19 @@ Botões de desfazer e refazer: `historico` devolve `botoes: { desfazer, refazer 
 
 Para ter o que mostrar: `criar_exemplo` com `sino_da_padaria` ou `de_onde_vem_a_chuva`.
 
+## Imagens reais (já ligada)
+
+`buscar_imagens` procura no Wikimedia Commons, no Pexels (só com chave) e no Openverse. `usar_imagem` baixa o arquivo para a pasta do vídeo. Só entra domínio público, CC0, CC BY e a licença do Pexels.
+
+- **Texto da busca:** alternativas separadas por `|`, da específica à ampla: `Mercado Ver-o-Peso Belém | feira de peixe | fish market`.
+- **Cada achado traz:** título, autor, licença com link, página, data, `credito` (linha pronta), `precisaDeCredito` e `avisos`. Os avisos gerais (fonte fora, sem chave) vêm no primeiro.
+- **`miniatura`** é um link da fonte, só para a lista de escolha. A prévia e o vídeo usam sempre o arquivo baixado.
+- **Créditos do vídeo:** `creditosDoVideo(mídias)`, em `programa/encaixes/imagens.ts`. Ainda falta uma operação que entregue esse texto à tela e à IA.
+- **Vídeos curtos:** a peça já busca e baixa (`tipo: "video"`), mas `buscar_imagens` ainda não pede vídeo e `usar_imagem` ainda recusa.
+- **Escolhas da pessoa:** em `videos/_imagens/config.json` (fora do Git): `{"pexelsChave": "...", "aceitarCompartilhaIgual": false}`. A chave também vale pela variável `PEXELS_API_KEY`.
+- **Limites:** o Openverse sem chave aceita cerca de 10 buscas por dia; o programa só o usa quando falta resultado. O Wikimedia pede um contato na identificação; o programa manda uma genérica, e a fonte pode passar a recusar. As buscas ficam guardadas por 24 h.
+- O programa não olha a imagem: confira antes de aprovar. A [prova com cinco assuntos](../programa/encaixes/imagens-prova.md) mostra o que esperar.
+
 ## O que ainda é de mentira
 
 Os formatos estão em `programa/encaixes/tipos.ts`. Ligar uma peça real é escrever um objeto com aquele formato e trocar uma linha em `programa/encaixes/index.ts`.
@@ -94,7 +107,6 @@ Os formatos estão em `programa/encaixes/tipos.ts`. Ligar uma peça real é escr
 |---|---|---|
 | Voz | apitos | texto, jeito, voz e velocidade; devolve um WAV |
 | Instante das palavras | conta de letras | o WAV e as palavras; devolve início e fim de cada uma, na mesma ordem |
-| Imagens | desenhos feitos em código | o texto da busca; devolve achados com licença e baixa o escolhido |
 | Motor 3D | quadrados coloridos | a cena, com falas, ações e câmera já em segundos; devolve um bloco de vídeo sem voz, música ou legenda |
 | MP4 final | desligado | a pasta montada; devolve o MP4 |
 

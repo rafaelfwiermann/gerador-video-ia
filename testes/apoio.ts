@@ -115,7 +115,7 @@ export const recusa = (codigo: string, trecho?: RegExp) => (e: unknown) => {
   return true;
 };
 
-/** Vídeo com uma foto e o texto "SINO" preso à palavra, já com voz. Usa o HyperFrames e o Chrome de verdade. */
+/** Vídeo com uma foto e o texto "SINO" preso à palavra, já com voz. Usa o HyperFrames e o navegador de desenho. */
 export async function comUmaCena(t: TestContext) {
   const p = await programaDeTeste(t, encaixesDeTeste({ quadros: hyperframes(await pastaTemporaria(t)) }));
   const { video } = (await p.ia('criar_video', { titulo: 'Teste', tipo: 'imagens_reais' })).dados as { video: string };
