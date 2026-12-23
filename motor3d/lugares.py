@@ -41,14 +41,18 @@ def casa(m, p, w=5.0, h=3.6, parede="#f6e3c0", telhado="#c4553d", porta="#7a4632
     caixa(m, p + V(0, 1.05, d / 2 + 0.03), (1.15, 2.1, 0.12), porta)
     m.ball(p + V(0.38, 1.05, d / 2 + 0.13), 0.07, 48)
     for x in (-w * 0.32, w * 0.32):
-        q, a, b = p + V(x, h * (0.42 if vitrine else 0.58), d / 2 + 0.03), (1.9 if vitrine else 1.1), (1.5 if vitrine else 1.1)
+        q, a, b = p + V(x, h * (0.42 if vitrine else 0.58), d / 2 + 0.03), (2.4 if vitrine else 1.1), (2.0 if vitrine else 1.1)
         m.box(q, (a, b, 0.12), 44)
         m.box(q + V(0, 0, 0.05), (a - 0.22, b - 0.22, 0.1), 46)
         m.box(q + V(0, 0, 0.11), (0.07, b - 0.2, 0.05), 44)
         if vitrine:
-            for i in range(3):
-                bola(m, q + V(-0.5 + 0.5 * i, -b / 2 + 0.28, 0.16), (0.22, 0.12, 0.12), cor("#d88434"), n=13, mm=9)
+            for y in (0.16, 0.98):      # duas prateleiras de pao
+                m.box(q + V(0, y - b / 2, 0.2), (a - 0.1, 0.07, 0.34), 44)
+                for i in range(4):
+                    bola(m, q + V(-0.81 + 0.54 * i, y - b / 2 + 0.15, 0.24), (0.22, 0.13, 0.15), cor("#d88434"), n=13, mm=9)
     if vitrine:
+        m.box(p + V(0, h + 0.28, d / 2 + 0.16), (6.36, 1.43, 0.2), 48)
+        m.box(p + V(0, h + 0.28, d / 2 + 0.28), (6.14, 1.23, 0.1), 51)      # a placa: o texto vem do motor
         for i in range(9):      # toldo listrado
             caixa(m, p + V(-w * 0.44 + i * w * 0.11, h * 0.80, d / 2 + 0.5), (w * 0.11, 0.10, 1.15), ("#d8322e", "#fff6e4")[i % 2])
 

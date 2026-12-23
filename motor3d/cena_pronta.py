@@ -54,7 +54,7 @@ class CenaPronta:
         self.atores = [Ator(p, x, pedido) for p, x in zip(elenco, xs[vagas - len(elenco) :])]
         self.largura = xs[-1] - xs[0] if xs else 0.0
         # Logo depois da borda do quadro aberto: por onde se entra e sai.
-        self.beira = max((3.05 if pedido["sino"] else PLANOS["geral"][1]) * aspecto, self.largura / 2 + 1.35) + 0.75
+        self.beira = max((3.05 if pedido["sino"] else 2.7 if pedido["lugar"] == "padaria" else PLANOS["geral"][1]) * aspecto, self.largura / 2 + 1.35) + 0.75
 
         self.bola = None
         if bolas:
@@ -266,6 +266,8 @@ def filmar(pedido, cena, aspecto):
         c = tomadas[f]
         de, ate = f / fps, (inicios[i + 1] if i + 1 < len(inicios) else n) / fps
         altura, meia = PLANOS[c["plano"]]
+        if pedido["lugar"] == "padaria" and c["plano"] == "geral":
+            altura, meia = 2.1, 2.7      # sobe um pouco para a placa aparecer
         fechado = c["plano"] in ("perto", "detalhe")
         alvo = next((a for a in cena.atores if c["alvo"] == a.id), None)
         if alvo is None and fechado and c["alvo"] != "sino" and cena.atores:

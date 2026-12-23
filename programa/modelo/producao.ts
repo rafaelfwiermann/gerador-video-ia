@@ -5,10 +5,17 @@ import { QUADROS_POR_SEGUNDO, TAMANHOS, type CenaAnimada, type Personagem, type 
 import { impressao } from './impressao.ts';
 import { instanteDe, tempoDaCena } from './tempo.ts';
 
+/** Quem fala, quem age e quem é citado em uma ação: "entrega o pão para a Lia" põe a Lia em cena, mesmo calada. */
+export function elencoDaCena(video: Video, cena: CenaAnimada): Personagem[] {
+  const pessoas = video.personagens.filter((p) => p.papel !== 'narrador');
+  const citados = cena.animacao.acoes.map((a) => acaoPronta(a, pessoas).para);
+  const usados = new Set([...cena.falas.map((f) => f.personagem), ...cena.animacao.acoes.map((a) => a.personagem), ...citados]);
+  return video.personagens.filter((p) => usados.has(p.id));
+}
+
 export function pedidoDeAnimacao(video: Video, cena: CenaAnimada): PedidoDeAnimacao {
   const noTempo = tempoDaCena(video, cena);
-  const usados = new Set([...cena.falas.map((f) => f.personagem), ...cena.animacao.acoes.map((a) => a.personagem)]);
-  const elenco = video.personagens.filter((p) => usados.has(p.id));
+  const elenco = elencoDaCena(video, cena);
   return {
     formato: video.formato,
     ...TAMANHOS[video.formato],

@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { acaoDoCatalogo, acaoPronta, aparencia, cenarioPronto, expressaoDoCatalogo, itens, lugarDoCatalogo } from '../programa/modelo/catalogo.ts';
+import { pedidoDeAnimacao } from '../programa/modelo/producao.ts';
+import { programaDeTeste } from './apoio.ts';
 
 const alguem = (mais: Partial<Parameters<typeof aparencia>[0]> = {}) => aparencia({ id: 'x', aparencia: '', roupa: '', cor: null, ...mais });
 const elenco = [
@@ -65,6 +67,20 @@ test('personagens saem da descrição, e o que ela não diz é sempre igual', ()
   assert.equal(alguem({ aparencia: 'Padeiro, avental branco, gorro vermelho e bigode.' }).cor, '#efe6d6');
   assert.equal(alguem({ cor: '#ABCDEF' }).cor, '#abcdef');
   assert.deepEqual(alguem(), alguem());
+});
+
+test('quem é citado em uma ação entra em cena, mesmo sem falar nem agir', async (t) => {
+  const p = await programaDeTeste(t);
+  const video = (await p.ia('criar_video', { titulo: 'Pão', tipo: 'historia_animada' })).dados['video'] as string;
+  const alguemNovo = (id: string, nome: string) => ({ id, nome, papel: 'personagem', voz: { id: 'animada' } });
+  await p.ia('ajustar_video', { video, versaoLida: 1, personagens: [alguemNovo('juca', 'Juca'), alguemNovo('lia', 'Lia'), alguemNovo('bento', 'Bento'), alguemNovo('fora', 'Rita')] });
+  const acoes = [{ id: 'x', personagem: 'juca', acao: 'entrega o pão', detalhe: 'para Lia' }, { id: 'y', personagem: 'bento', acao: 'abaixa a cabeça' }];
+  await p.ia('criar_cena', { video, versaoLida: 2, cena: { id: 'a', tipo: 'historia_animada', falas: [{ id: 'f', personagem: 'juca', texto: 'É da menina.' }], animacao: { acoes } } });
+  const v = await p.guarda.ler(video);
+  const [cena] = v.cenas;
+  assert.ok(cena?.tipo === 'historia_animada');
+  const pedido = pedidoDeAnimacao(v, cena);
+  assert.deepEqual([pedido.personagens.map((x) => x.id), pedido.acoes[0]?.para], [['juca', 'lia', 'bento'], 'lia']);
 });
 
 test('lugar, neve e sino saem do lugar, do cenário e das ações', () => {
