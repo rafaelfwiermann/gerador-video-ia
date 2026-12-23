@@ -3,6 +3,7 @@ import { $, $$, botao, el, esc, plural } from '../../base.js';
 import { atual } from '../../aberto.js';
 import { recado } from '../../avisos.js';
 import { ico } from '../../icones.js';
+import { paraBusca } from '../../palavras.js';
 import { existe, naPrevia, pedir } from '../../servidor.js';
 import { usarFotoAchada, usarFotoDoComputador, usarFotoDoVideo } from '../acoes.js';
 import { acharPeca, cenaPorId, ed, selecionar, sinal } from '../estado.js';
@@ -21,13 +22,8 @@ export function cartaoDaFoto(idDaMidia, aoTrocar, grande = false) {
   return no;
 }
 
-/** Palavras que não ajudam a achar foto. */
-const VAZIAS = new Set('a o as os um uma de da do das dos em no na nos nas que e é por para com se sua seu já ela ele isso esta este aqui vem foi ser tem mais mas como onde quando todo toda hoje pode ter sido boa parte'.split(' '));
-function sugerirBusca(cena) {
-  const texto = [cena.elementos.find((e) => e.tipo === 'texto')?.texto, ...cena.falas.map((f) => f.texto)].filter(Boolean).join(' ');
-  const boas = texto.split(/[^\p{L}]+/u).filter((p) => p.length > 2 && !VAZIAS.has(p.toLowerCase()));
-  return [...new Set(boas.map((p) => p.toLowerCase()))].slice(0, 3).join(' ');
-}
+const sugerirBusca = (cena) =>
+  cena.busca || paraBusca([cena.elementos.find((e) => e.tipo === 'texto')?.texto, ...cena.falas.map((f) => f.texto)].filter(Boolean).join(' '));
 
 export function abaFotos() {
   const { cena: idDaCena, id } = ed.sub;

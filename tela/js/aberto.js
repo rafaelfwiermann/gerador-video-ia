@@ -19,9 +19,19 @@ export let atual = null;
 let pedidoAberto = 0;
 let lendo = null;
 
+/* O que os avisos já contaram, com a ordem de chegada. Uma leitura demora, e um trabalho pode terminar no meio dela. */
+let chegada = 0;
+const avisados = new Map();
+const versoes = new Map();
+function comOsAvisos(lista, id, desde) {
+  const novos = [...avisados.values()].filter((a) => a.ordem > desde && a.t.video === id).map((a) => a.t);
+  return [...lista.filter((t) => !novos.some((n) => n.id === t.id)), ...novos];
+}
+
 async function ler(id) {
   // As leituras são separadas; se o vídeo mudar no meio, as versões não batem e lê de novo.
   for (let vez = 0; vez < 6; vez++) {
+    const desde = chegada;
     const [video, linha, historico, trabalhos] = await Promise.all([
       pedir('ler_video', { video: id, completo: true }),
       pedir('linha_do_tempo', { video: id }),
@@ -42,7 +52,7 @@ async function ler(id) {
         linha: linha.dados,
         historico: historico.dados,
         proximo: video.proximo,
-        trabalhos: trabalhos.ok ? trabalhos.dados.trabalhos : [],
+        trabalhos: comOsAvisos(trabalhos.ok ? trabalhos.dados.trabalhos : [], id, desde),
         montado,
       },
     };
@@ -57,6 +67,8 @@ export async function abrir(id) {
   if (meu !== pedidoAberto) return null;
   if (falhou) return falhou.erro.mensagem;
   atual = lido;
+  // Mudou enquanto abria: o aviso chegou antes de haver vídeo aberto.
+  void alcancar(id, versoes.get(id) ?? 0);
   return null;
 }
 export function fechar() {
@@ -85,10 +97,17 @@ export function atualizar() {
 async function alcancar(id, versao) {
   for (let vez = 0; vez < 3 && atual?.id === id && atual.versao < versao; vez++) await atualizar();
 }
-ouvir('video', ({ video, versao }) => alcancar(video, versao));
+ouvir('video', ({ video, versao }) => {
+  versoes.set(video, versao);
+  void alcancar(video, versao);
+});
 /** O andamento da fila não muda o vídeo: só atualiza a lista de trabalhos. */
 ouvir('trabalho', (t) => {
-  if (!atual || atual.id !== t.video || t.tipo === 'quadros' || t.tipo === 'imagem') return;
+  if (t.tipo === 'quadros' || t.tipo === 'imagem') return;
+  avisados.delete(t.id);
+  avisados.set(t.id, { t, ordem: ++chegada });
+  if (avisados.size > 200) avisados.delete(avisados.keys().next().value);
+  if (!atual || atual.id !== t.video) return;
   const outros = atual.trabalhos.filter((x) => x.id !== t.id);
   atual.trabalhos = [...outros, t];
   soltar('trabalho', t);

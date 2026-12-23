@@ -1,0 +1,14 @@
+/* Criar e Andamento na tela real: o que muda em relação ao protótipo. */
+.tipo-t img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ou { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.criar .estilo .palco { height: auto; }
+#aviso-ia:not(:empty) { margin-top: 12px; } .com-problema .bt { justify-self: start; margin-top: 6px; }
+.meu-roteiro { display: grid; gap: 10px; margin: 8px 0 18px; } dialog.caixa .meu-roteiro p { margin: 0; } dialog.caixa:has(.meu-roteiro) { width: min(620px, 92vw); }
+
+.fases { grid-template-columns: repeat(var(--fases, 3), 1fr); }
+.q-tela .palco.pronta { opacity: 1; position: absolute; inset: 0; height: 100%; aspect-ratio: auto; animation: chegou .5s ease-out; } @keyframes chegou { from { opacity: 0; } }
+.q-som canvas { color: var(--cor-t); } .q-texto b { color: var(--t-fala); font-weight: 650; }
+.quadros.lendo { grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 14px; }
+.lendo .quadro-p { background: var(--placa); border-radius: var(--r); padding: 12px 14px 14px; } .q-numero { font-size: 15px; color: var(--tx2); }
+.q-fala { display: grid; gap: 4px; } .q-fala small { color: var(--t-fala); font-weight: 650; }
+.pilula { max-width: 230px; overflow: hidden; }

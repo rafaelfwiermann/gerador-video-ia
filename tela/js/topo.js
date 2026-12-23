@@ -2,6 +2,7 @@
 import { $, $$, botao, el, esc } from './base.js';
 import { abrirJanelinha } from './avisos.js';
 import { ico } from './icones.js';
+import { pintarPilula } from './pilula.js';
 import { existe, ligado, ouvir, pedir } from './servidor.js';
 
 const MARCA =
@@ -58,8 +59,11 @@ export function topo(aqui, { meio = [], fim = [] } = {}) {
   const ajustes = existe('ler_configuracoes')
     ? [botao(`bt-ajustes${aqui === 'ajustes' ? ' aqui' : ''}`, `${ico('ajustes', 18)}<span>Configurações</span>`, () => (location.hash = '#/configuracoes'))]
     : [];
-  barra.replaceChildren(marca, menu, ...meio, el('span', 'vao'), teste, ...ajustes, ...fim);
+  const andamento = el('span');
+  andamento.id = 'pilula';
+  barra.replaceChildren(marca, menu, ...meio, el('span', 'vao'), andamento, teste, ...ajustes, ...fim);
   mostrarLigacao();
+  void pintarPilula();
 }
 
 async function mostrarPecas(e) {
