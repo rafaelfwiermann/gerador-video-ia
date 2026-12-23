@@ -1,6 +1,6 @@
 /** Começo da tela: liga no programa e troca de página conforme o endereço. */
 import { $, el, esc } from './base.js';
-import { terminarFila } from './aberto.js';
+import { fechar, terminarFila } from './aberto.js';
 import { fecharJanelinha } from './avisos.js';
 import { conectar } from './servidor.js';
 import { definirMenu } from './topo.js';
@@ -36,11 +36,13 @@ async function navegar() {
   if (minha !== vez) return;
   sair?.();
   sair = null;
+  // Um vídeo que ainda estava abrindo não tem o que fazer ao sair: desiste dele aqui.
+  fechar();
   const [regra, nome, tela] = ROTAS.find(([r]) => r.test(location.hash));
-  const lugar = $('#tela');
+  // Cada tela ganha um lugar só dela: uma que ficou esperando resposta não desenha por cima da seguinte.
+  const lugar = $('#tela').cloneNode(false);
   lugar.className = `tela-${nome}`;
-  lugar.replaceChildren();
-  lugar.scrollTop = 0;
+  $('#tela').replaceWith(lugar);
   const aoSair = await tela(lugar, ...(regra.exec(location.hash) ?? []).slice(1));
   if (minha === vez) sair = aoSair ?? null;
   else aoSair?.();
