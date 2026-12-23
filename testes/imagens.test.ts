@@ -150,6 +150,12 @@ test('quando a fonte manda esperar, o programa espera, mesmo depois de religado'
   assert.equal(pedidos.length, antes);
 });
 
+test('espera curta não perde a foto: aguarda os segundos que a fonte pediu e tenta de novo', async (t) => {
+  let vezes = 0;
+  const { busca } = await montar(t, (u) => (u.hostname === 'commons.wikimedia.org' && vezes++ === 0 ? new Response('', { status: 429, headers: { 'retry-after': '1' } }) : undefined));
+  assert.equal((await busca.buscar({ texto: 'queijo', quantos: 2 }, sinal())).length, 2);
+});
+
 test('fonte ocupada ganha uma segunda tentativa, e o erro não fica guardado', async (t) => {
   let vezes = 0;
   const { busca } = await montar(t, (u) => (u.hostname === 'commons.wikimedia.org' && vezes++ === 0 ? json({ error: { code: 'cirrussearch-too-busy-error' } }) : undefined));
