@@ -103,6 +103,31 @@ test('voz pronta no meio não atrapalha quem edita, mas aprovar exige a versão 
   await assert.rejects(p.ia('ajustar_video', { video, versaoLida: 99, titulo: 'Outro' }), recusa('versao_velha'));
 });
 
+test('aprovar não puxa para o vídeo uma voz que acabou de ficar pronta e a pessoa ainda não ouviu', async (t) => {
+  const p = await comCenaAnimada(t);
+  const { video } = p;
+  await p.pessoa('alterar_cena', { video, versaoLida: (await p.ler()).versao, cena: 'a', ajustes: [{ id: 'f1', texto: 'O sino não toca.' }] });
+  const { versao } = await p.ler();
+  // A voz nova já está guardada, mas ainda não entrou no vídeo.
+  const chegou = Promise.withResolvers<void>();
+  const porta = Promise.withResolvers<void>();
+  const guardar = p.guarda.guardarProducao.bind(p.guarda);
+  p.guarda.guardarProducao = async (...pedido) => {
+    chegou.resolve();
+    await porta.promise;
+    return guardar(...pedido);
+  };
+  const { trabalho } = (await p.pessoa('gerar', { video, oQue: 'vozes' })).dados as { trabalho: Trabalho };
+  await chegou.promise;
+  try {
+    await assert.rejects(p.pessoa('aprovar', { video, versaoLida: versao, oQue: 'voz' }), recusa('invalido', /Ainda não dá para aprovar/));
+    assert.equal((await p.ler()).versao, versao, 'tentar aprovar não muda o vídeo');
+  } finally {
+    porta.resolve();
+  }
+  assert.equal((await p.fila.esperar(trabalho.id, 10_000)).estado, 'pronto');
+});
+
 test('mudou enquanto desenhava: vale o último pedido, e o desenho que sobrou fica guardado', async (t) => {
   const p = await comCenaAnimada(t);
   const { video } = p;

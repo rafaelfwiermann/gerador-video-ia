@@ -80,6 +80,18 @@ test('aparar e dividir um som: o corte não muda o que se ouve e o som segue a p
   await assert.rejects(p.pedir('dividir_som', { cena: 'a', som: 's1', em: 2 }), recusa('invalido', /fora dele/));
 });
 
+test('pedaço de som: preso ao fim da cena continua em seguida, e preso a outra palavra toca nela', async (t) => {
+  const p = await comJoao(t);
+  const entraEm = async (id: string) => linhaDoTempo(await p.ler()).cenas[0]?.pecas.find((x) => x.id === id)?.instante ?? assert.fail(id);
+  await p.pedir('prender', { cena: 'a', peca: 's1', em: { em: 'cena', ponto: 'fim' } });
+  const { somNovo } = (await p.pedir('dividir_som', { cena: 'a', som: 's1', em: 0.5 })).dados as { somNovo: string };
+  assert.ok(Math.abs((await entraEm(somNovo)) - (await entraEm('s1')) - 0.5) < 0.002, 'os dois pedaços tocariam ao mesmo tempo');
+
+  await p.pedir('prender', { cena: 'a', peca: somNovo, em: { em: 'palavra', fala: 'f1', palavra: 'alto' } });
+  const alto = linhaDoTempo(await p.ler()).cenas[0]?.falas[0]?.palavras.find((w) => w.texto === 'alto')?.inicio;
+  assert.equal(await entraEm(somNovo), alto, 'o pedaço tocaria depois da palavra escolhida');
+});
+
 test('lugar, hora e clima mudam em todas as cenas de uma vez e chegam ao motor', async (t) => {
   const p = await comJoao(t);
   await p.pedir('mudar_cenario', { lugar: 'praça', hora: 'noite' });
