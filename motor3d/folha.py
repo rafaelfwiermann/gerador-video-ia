@@ -1,6 +1,6 @@
 """Folha de quadros: cada acao do catalogo antes, durante e depois da palavra. Serve para olhar, nao entra em video.
 
-Uso: python -I motor3d/folha.py PASTA [nomes...]     nomes: acoes, "lugares" ou "pessoas"
+Uso: python -I motor3d/folha.py PASTA [nomes...]     nomes: acoes, "lugares", "pessoas", "objetos" ou "boca"
 """
 import sys
 from pathlib import Path
@@ -81,7 +81,7 @@ def folha(fotos, textos, titulo, arquivo, colunas=4):
 def principal():
     pasta = Path(sys.argv[1])
     pasta.mkdir(parents=True, exist_ok=True)
-    nomes = sys.argv[2:] or [*CATALOGO["acoes"], "lugares", "pessoas", "objetos"]
+    nomes = sys.argv[2:] or [*CATALOGO["acoes"], "lugares", "pessoas", "objetos", "boca"]
     for nome in nomes:
         if nome == "lugares":
             for hora in ("tarde", "entardecer"):
@@ -91,6 +91,12 @@ def principal():
         elif nome == "pessoas":
             juntos = [quadros(pedido(PESSOAS[i : i + 3], [], "medio", lugar="campo", neve=False), [1.0])[0] for i in (0, 3)] + [quadros(pedido([PADEIRO, FREGUESA], [], "medio"), [1.0])[0]]
             folha(juntos, ["homem, mulher, idoso", "menino, menina, mulher", "padeiro e freguesa"], "Personagens feitos por dados", pasta / "pessoas.jpg", 3)
+        elif nome == "boca":
+            ditas = ("bala", "mel", "vi", "bolo", "uva", "chuva", "pão", "feliz")
+            palavras = [dict(texto=x, inicio=0.5 + 0.5 * i, fim=0.9 + 0.5 * i) for i, x in enumerate(ditas)]
+            falando = pedido([FREGUESA], [], "detalhe", lugar="campo", neve=False, falas=[dict(personagem="cida", inicio=0.5, fim=4.4, palavras=palavras)])
+            fotos = quadros(falando, [w["inicio"] + k for w in palavras for k in (0.08, 0.28)])
+            folha(fotos, [f"{x}: {parte}" for x in ditas for parte in ("comeco", "fim")], "Boca acompanhando os sons", pasta / "boca.jpg")
         elif nome == "objetos":
             nas_maos = [x for x in CATALOGO["objetos"] if x != "sino"]
             fotos = [quadros(pedido([PESSOAS[5]], [acao("outra", "segura", objeto=x)], "medio", lugar="campo", neve=False), [2.2])[0] for x in nas_maos]

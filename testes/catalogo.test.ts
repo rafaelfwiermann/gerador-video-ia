@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { acaoDoCatalogo, acaoPronta, aparencia, cenarioPronto, expressaoDoCatalogo, itens, lugarDoCatalogo } from '../programa/modelo/catalogo.ts';
 
-const alguem = (mais: Partial<Parameters<typeof aparencia>[0]> = {}) => aparencia({ id: 'x', nome: 'X', aparencia: '', roupa: '', cor: null, ...mais });
+const alguem = (mais: Partial<Parameters<typeof aparencia>[0]> = {}) => aparencia({ id: 'x', aparencia: '', roupa: '', cor: null, ...mais });
 const elenco = [
   { id: 'joao', nome: 'Seu João' },
   { id: 'cida', nome: 'Dona Cida' },
@@ -55,13 +55,14 @@ test('a ação leva o objeto, para quem e para onde', () => {
 test('personagens saem da descrição, e o que ela não diz é sempre igual', () => {
   const joao = alguem({ aparencia: 'Padeiro de bigode, moreno', roupa: 'avental vermelho e chapéu de padeiro' });
   assert.deepEqual([joao.corpo, joao.chapeu, joao.traje, joao.bigode, joao.cor, joao.pele], ['alto', 'padeiro', 'avental', true, '#d8322e', '#c98d62']);
-  const cida = alguem({ nome: 'Dona Cida', aparencia: 'senhora de óculos', roupa: 'casaco roxo e lenço amarelo na cabeça' });
+  const cida = alguem({ id: 'p-dona-cida', aparencia: 'senhora de óculos', roupa: 'casaco roxo e lenço amarelo na cabeça' });
   assert.deepEqual([cida.corpo, cida.idoso, cida.oculos, cida.traje, cida.cor], ['baixo', true, true, 'casaco', '#8a3fa8']);
   assert.deepEqual([cida.chapeu, cida.corDoChapeu, cida.lenco], ['lenco', '#f0b429', false]);
   const [vo, vovo, menina, menino] = ['avô', 'avó', 'menina', 'menino'].map((a) => alguem({ aparencia: a }));
   assert.deepEqual([vo?.corpo, vovo?.corpo, vo?.idoso, vovo?.idoso], ['alto', 'baixo', true, true]);
   assert.deepEqual([menina?.cabelo, menino?.cabelo, menina?.escala], ['trancas', 'curto', 0.8]);
   assert.equal(alguem({ aparencia: 'gorro vermelho', roupa: 'camisa azul' }).corDoChapeu, '#d8322e');
+  assert.equal(alguem({ aparencia: 'Padeiro, avental branco, gorro vermelho e bigode.' }).cor, '#efe6d6');
   assert.equal(alguem({ cor: '#ABCDEF' }).cor, '#abcdef');
   assert.deepEqual(alguem(), alguem());
 });

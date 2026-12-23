@@ -165,7 +165,7 @@ const pedido = (mais: Partial<PedidoDeAnimacao> = {}): PedidoDeAnimacao => ({
   sinoCongelado: false,
   hora: 'noite',
   clima: 'chuva',
-  personagens: [{ id: 'lia', narra: false, ...aparencia({ id: 'lia', nome: 'Lia', aparencia: 'menina de tranças', roupa: '', cor: '#2f7f9e' }) }],
+  personagens: [{ id: 'lia', narra: false, ...aparencia({ id: 'lia', aparencia: 'menina de tranças', roupa: '', cor: '#2f7f9e' }) }],
   falas: [{ personagem: 'lia', inicio: 0.1, fim: 0.3, palavras: [{ texto: 'Ó!', inicio: 0.1, fim: 0.3 }] }],
   acoes: [{ personagem: 'lia', nome: 'acena', expressao: 'feliz', objeto: null, para: null, entra: 0.1, sai: null }],
   camera: [{ plano: 'de_baixo', movimento: 'gira', alvo: 'lia', entra: 0 }],

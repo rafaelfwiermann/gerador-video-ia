@@ -100,8 +100,9 @@ function primeiraCor(texto: string): string | null {
 }
 
 /** Lê a descrição do personagem. O que ela não diz sai do id: sempre igual para o mesmo personagem. */
-export function aparencia(p: Pick<Personagem, 'id' | 'nome' | 'aparencia' | 'roupa' | 'cor'>): Aparencia {
-  const bruto = `${p.nome}. ${p.aparencia}. ${p.roupa}`.toLowerCase();
+export function aparencia(p: Pick<Personagem, 'id' | 'aparencia' | 'roupa' | 'cor'>): Aparencia {
+  // O id nasce do nome ("p-dona-cida") e nunca muda: trocar o nome não pode refazer desenho.
+  const bruto = `${p.id.replaceAll('-', ' ')}. ${p.aparencia}. ${p.roupa}`.toLowerCase();
   const texto = simples(bruto);
   const sorte = [...p.id].reduce((n, c, i) => n + (c.codePointAt(0) ?? 0) * (i + 3), 0);
   const da = <T>(lista: readonly T[]) => lista[sorte % lista.length] as T;
@@ -112,7 +113,8 @@ export function aparencia(p: Pick<Personagem, 'id' | 'nome' | 'aparencia' | 'rou
   // "lenço amarelo" pinta o lenço, não a roupa.
   const ACESSORIO = /(?:chapeu|gorro|touca|boina|bone|lenco|cachecol|gravata)(?: de [a-z]+)?(?: [a-z]+)?/g;
   const doChapeu = texto.match(ACESSORIO)?.join(' ') ?? '';
-  const cor = (p.cor ?? primeiraCor(simples(p.roupa).replace(ACESSORIO, '')) ?? da(ROUPAS)).toLowerCase();
+  const daRoupa = texto.match(/(?:avental|camis[a-z]+|blusa|vestido|saia|casaco|jaqueta|paleto|capa|uniforme|roupa)(?: [a-z]+)?/g)?.join(' ') ?? '';
+  const cor = (p.cor ?? primeiraCor(daRoupa) ?? primeiraCor(simples(p.roupa).replace(ACESSORIO, '')) ?? da(ROUPAS)).toLowerCase();
   const chapeu = achar(pessoas.chapeu, texto) ?? 'nenhum';
   return {
     corpo: tipo.corpo as Aparencia['corpo'],
@@ -144,7 +146,7 @@ export interface AcaoPronta {
 /** Quem o texto cita, fora quem faz a ação. */
 const citado = (texto: string, menos: string | null, elenco: Pick<Personagem, 'id' | 'nome'>[]) => {
   const limpo = simples(texto).replace(/[^a-z0-9]+/g, ' ');
-  return elenco.find((p) => p.id !== menos && simples(p.nome).split(/[^a-z0-9]+/).some((parte) => parte.length > 2 && !['seu', 'dona'].includes(parte) && ` ${limpo} `.includes(` ${parte} `)))?.id ?? null;
+  return elenco.find((p) => p.id !== menos && simples(`${p.id} ${p.nome}`).split(/[^a-z0-9]+/).some((parte) => parte.length > 2 && !['seu', 'dona'].includes(parte) && ` ${limpo} `.includes(` ${parte} `)))?.id ?? null;
 };
 
 export function acaoPronta(acao: Pick<Acao, 'acao' | 'detalhe' | 'expressao' | 'personagem'>, elenco: Pick<Personagem, 'id' | 'nome'>[]): AcaoPronta {

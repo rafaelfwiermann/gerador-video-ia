@@ -278,7 +278,8 @@ def filmar(pedido, cena, aspecto):
             altura = alvo.cabeca - 0.02 if fechado else alvo.cabeca * 0.80
             meia = meia * (0.6 + 0.4 * alvo.cabeca / 2.14)
         if c["alvo"] == "sino" and cena.sino is not None:
-            x, altura, largura, meia = cena.sino[0] - (0 if fechado else 0.9), 3.4 if fechado else 2.7, 1.6, max(meia, 1.9 if fechado else 3.0)
+            # De perto, cabem o sino e o rosto de quem esta embaixo dele.
+            x, altura, largura, meia = cena.sino[0] - (0.55 if fechado else 0.9), 3.05 if fechado else 2.7, 1.7, max(meia, 2.05 if fechado else 3.0)
         elif cena.sino is not None and (c["plano"] == "geral" or usa_sino and not fechado):
             x, altura, largura, meia = cena.sino[0] / 2 - 0.2, 2.75, metade + 1.1, max(meia, 3.05)
         if cena.bola and c["plano"] in ("geral", "medio") and alvo is None:
