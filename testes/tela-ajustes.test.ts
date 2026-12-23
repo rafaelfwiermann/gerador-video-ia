@@ -102,6 +102,12 @@ test('da troca de foto dá para ir conectar mais fontes e voltar ao vídeo', asy
   const { video } = (await ia('criar_exemplo', { qual: 'de_onde_vem_a_chuva' })).dados as { video: string };
   await pagina.evaluate(`location.hash = '#/video/${video}'`);
   await clicar(pagina, 'Trocar');
+  await ate(pagina, "document.querySelector('.fotos-grade .foto-op')", 'as fotos chegarem');
+  const acima = `(() => {
+    const link = [...document.querySelectorAll('#lado button')].find((b) => b.textContent.includes('Conectar mais fontes'));
+    return link.getBoundingClientRect().bottom <= document.querySelector('.fotos-grade').getBoundingClientRect().top;
+  })()`;
+  assert.equal(await pagina.evaluate(acima), true, 'as fotos que chegam não empurram o link');
   await clicar(pagina, 'Conectar mais fontes de fotos');
   await situacao('wikimedia', 'Ainda não testada');
   await clicar(pagina, 'Voltar');
