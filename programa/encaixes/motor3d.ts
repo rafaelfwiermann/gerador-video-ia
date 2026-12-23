@@ -4,11 +4,12 @@
  */
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
+import { setTimeout as esperar } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { ErroDoPedido } from '../erros.ts';
 import type { Formato } from '../modelo/esquema.ts';
 import { rodar } from '../processo.ts';
-import type { Motor3D } from './tipos.ts';
+import type { ContextoDoTrabalho, Motor3D } from './tipos.ts';
 
 const DESENHAR = fileURLToPath(new URL('../../motor3d/desenhar.py', import.meta.url));
 /** Onde `npm run motor3d` instala o Python do motor. Fica dentro do projeto e fora do Git. */
@@ -20,10 +21,11 @@ export const pythonDoMotor = (ambiente: NodeJS.ProcessEnv = process.env): string
 
 export const motorInstalado = (ambiente: NodeJS.ProcessEnv = process.env): boolean => existsSync(pythonDoMotor(ambiente));
 
+/** `precisaMb`: memória livre da placa, com folga; o filme de teste usou cerca de 850 MB em 1280 de largura. */
 export const QUALIDADES = {
-  rascunho: { menorLado: 360, amostras: 2 },
-  normal: { menorLado: 720, amostras: 3 },
-  alta: { menorLado: 1080, amostras: 5 },
+  rascunho: { menorLado: 360, amostras: 2, precisaMb: 700 },
+  normal: { menorLado: 720, amostras: 3, precisaMb: 1100 },
+  alta: { menorLado: 1080, amostras: 5, precisaMb: 1400 },
 };
 export type Qualidade = keyof typeof QUALIDADES;
 
@@ -41,12 +43,31 @@ const PRECISOS = ['SYSTEMROOT', 'WINDIR', 'PATH', 'TEMP', 'TMP', 'PATHEXT', 'HOM
 const ambienteDoMotor = (): NodeJS.ProcessEnv =>
   Object.fromEntries(Object.entries(process.env).filter(([nome]) => PRECISOS.includes(nome.toUpperCase())));
 
+/** Memória livre da placa de vídeo, em MB. Sem o programa da NVIDIA não há como saber: segue em frente. */
+async function memoriaLivre(ctx: ContextoDoTrabalho): Promise<number> {
+  const pedido = ['--query-gpu=memory.free', '--format=csv,noheader,nounits'];
+  const { saida } = await rodar('nvidia-smi', pedido, { pasta: ctx.pasta, sinal: ctx.sinal, limiteMs: 10_000 }).catch(() => ({ saida: '' }));
+  ctx.sinal.throwIfAborted();
+  return Number.parseInt(saida, 10) || Number.POSITIVE_INFINITY;
+}
+
+/** A placa é dividida com outros programas (vozes, jogos). Sem memória o desenho cairia no meio; esperar é melhor. */
+export async function esperarPlaca(ctx: ContextoDoTrabalho, precisaMb: number, { medir = memoriaLivre, pausaMs = 10_000, vezes = 90 } = {}): Promise<void> {
+  for (let n = 0; n < vezes; n++) {
+    if ((await medir(ctx)) >= precisaMb) return;
+    ctx.progresso(0, 'A placa de vídeo está ocupada: esperando memória livre');
+    await esperar(pausaMs, null, { signal: ctx.sinal });
+  }
+  throw new ErroDoPedido('falhou', 'A placa de vídeo ficou ocupada por muito tempo, e a cena não foi desenhada.', 'Feche jogos ou outros programas que usam a placa e peça de novo.');
+}
+
 export function motor3d(qualidade: Qualidade): Motor3D {
   return {
     nome: `motor 3D (${qualidade})`,
     deMentira: false,
     async animar(pedido, ctx) {
-      const { menorLado: _, amostras } = QUALIDADES[qualidade];
+      const { precisaMb, amostras } = QUALIDADES[qualidade];
+      await esperarPlaca(ctx, precisaMb);
       const entrada = JSON.stringify({ pedido, amostras, ...tamanhoDoDesenho(pedido.formato, qualidade) });
       const aoVivo = (pedaco: string) => {
         const [, feito, total] = [...pedaco.matchAll(/QUADRO (\d+) (\d+)/g)].at(-1) ?? [];

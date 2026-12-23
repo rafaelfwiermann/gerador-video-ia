@@ -81,6 +81,7 @@ class Lugar:
     """O que ha no lugar e onde fica o que os personagens podem tocar."""
 
     def __init__(self, texto, clima):
+        self.texto = texto
         self.neve = clima == "neve" or tem(texto, "neve", "gelo", "nevad")
         self.dentro = tem(texto, "dentro d", "sala", "cozinha", "quarto", "interior", "escola", "escritório", "loja por dentro")
         self.praia = tem(texto, "praia", "mar", "ilha", "porto", "oceano", "farol") and not tem(texto, "marrom", "março")

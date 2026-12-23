@@ -214,6 +214,18 @@ Cada conexão vem assim:
 - Serviço novo é mais um item em `programa/ajustes/conexoes.ts`, com um teste que fale de verdade com ele.
 - Os padrões valem para `criar_do_tema` e `criar_video` quando o campo não é enviado.
 
+## Motor 3D (já ligado, se instalado)
+
+`npm run motor3d` instala o Python do motor em `.cache/motor3d`, dentro do projeto (cerca de 450 MB; precisa do Python 3.12). Sem ele, o programa usa os quadrados coloridos de teste. O motor vem do [animation-engine](../motor3d/MUDANCAS.md), com licença Apache 2.0.
+
+- **Sem código**, a cena é montada sozinha a partir de lugar, hora, clima, aparência, ações e câmera. Ele entende ações como acena, aponta, toca, pula, leva um susto, ri, chora, treme, pensa, dorme, olha, chega e sai; o resto vira um gesto simples. Lugares: vila, campo, praia, neve, montanha e dentro de casa.
+- **Limites da montagem sozinha:** todo personagem é um boneco de duas pernas (um farol ou um bicho não sai com a forma dele), e dois personagens não se tocam. Para mais que isso, use `codigo`.
+- **Com `codigo`**, a cena cria `def cena(p)` e devolve uma `Scene`. `p.quando("sino")` dá o instante da palavra e `p.pronta()` dá a cena montada, para mudar só uma parte. Exemplos de uso do motor: a documentação do animation-engine.
+- **Isolamento:** o código é lido antes de rodar e só passam contas, `math`, `numpy` e o motor. Depois, uma trava do Python recusa internet, outros programas e arquivos fora do motor. Não é uma parede do sistema operacional: um defeito em uma biblioteca nativa poderia passar.
+- **Qualidade:** 1280 × 720 (`normal`). `GERADOR_3D=rascunho` desenha em 640 × 360. Trocar a qualidade não refaz o que já está pronto.
+- **Placa de vídeo:** sem memória livre, o trabalho espera até 15 minutos e avisa.
+- `GERADOR_PYTHON` usa outro Python que já tenha as peças.
+
 ## O que ainda é de mentira
 
 Os formatos estão em `programa/encaixes/tipos.ts`. Ligar uma peça real é escrever um objeto com aquele formato e trocar uma linha em `programa/encaixes/index.ts`.
@@ -222,10 +234,9 @@ Os formatos estão em `programa/encaixes/tipos.ts`. Ligar uma peça real é escr
 |---|---|---|
 | Voz | apitos | texto, jeito, voz e velocidade; devolve um WAV |
 | Instante das palavras | conta de letras | o WAV e as palavras; devolve início e fim de cada uma, na mesma ordem |
-| Motor 3D | quadrados coloridos | a cena, com lugar, hora, clima, aparência, expressão, falas, ações e câmera já em segundos; devolve um bloco de vídeo sem voz, música ou legenda |
 | MP4 final | desligado | a pasta montada; devolve o MP4 |
 
-Voz ou animação feita por peça de mentira impede a aprovação do vídeo. O campo `codigo` da cena animada é programa: a peça real precisa rodá-lo isolado, sem internet e só na pasta do trabalho.
+Voz ou animação feita por peça de mentira impede a aprovação do vídeo.
 
 ## Do protótipo, ainda falta na montagem
 

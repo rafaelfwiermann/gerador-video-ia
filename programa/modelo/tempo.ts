@@ -43,7 +43,8 @@ export interface LinhaDoTempo {
 }
 
 const mil = (n: number) => Math.round(n * 1000) / 1000;
-const paraQuadroCheio = (s: number) => Math.ceil(mil(s) * QUADROS_POR_SEGUNDO - 1e-6) / QUADROS_POR_SEGUNDO;
+/** A folga é o erro de guardar em milésimos: sem ela, 65 quadros (2,1667 s) virariam 66. */
+const paraQuadroCheio = (s: number) => Math.ceil(mil(s) * QUADROS_POR_SEGUNDO - 0.016) / QUADROS_POR_SEGUNDO;
 
 function montarCena(video: Video, cena: Cena, inicio: number): CenaNoTempo {
   let t = inicio + cena.respiroAntes;

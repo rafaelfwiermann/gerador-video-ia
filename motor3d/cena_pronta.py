@@ -121,7 +121,7 @@ class Ator:
 
     def cara(self, t):
         atual = [a for a in self.acoes if a["de"] <= t < a["cara_ate"] and a["cara"]]
-        base = atual[-1]["cara"] if atual else "smile" if self.fase % 2 else "neutral"
+        base = atual[-1]["cara"] if atual else "smile"
         if base not in ("blink", "squint") and (t + self.fase * 0.61) % 3.4 < 0.12:
             base = "blink"
         return base, self.boca(t)
@@ -357,5 +357,5 @@ def montar(pedido, aspecto):
         world=cena.mundo,
         animate=cena.animar,
         cast=tuple(a.spec for a in cena.atores),
-        signs=("", "PADARIA" if cena.lugar.padaria else "", ""),
+        signs=("", "", "PADARIA" if "padaria" in cena.lugar.texto else ""),
     )

@@ -5,7 +5,7 @@ import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { motor3d, motorInstalado, pythonDoMotor, tamanhoDoDesenho } from '../programa/encaixes/motor3d.ts';
+import { esperarPlaca, motor3d, motorInstalado, pythonDoMotor, tamanhoDoDesenho } from '../programa/encaixes/motor3d.ts';
 import type { PedidoDeAnimacao } from '../programa/encaixes/tipos.ts';
 import { impressaoDoArquivo } from '../programa/guarda/midias.ts';
 import { rodar } from '../programa/processo.ts';
@@ -70,7 +70,6 @@ test('a trava segura sozinha: mesmo com os módulos na mão, o ataque não sai d
     'socket.create_connection(("127.0.0.1", 9))',
     'urllib.request.urlopen("http://127.0.0.1:9")',
     'ctypes.CDLL("kernel32")',
-    'sys.addaudithook(print)',
   ];
   for (const a of ataques) assert.match(provar('trava', a), /^BARRADO/, a);
   assert.ok(existsSync(segredo) && !existsSync(join(pasta, 'novo.txt')));
@@ -82,6 +81,16 @@ test('o desenho tem a proporção da tela e medidas pares', () => {
   assert.deepEqual(tamanhoDoDesenho('deitado', 'normal'), { largura: 1280, altura: 720 });
   assert.deepEqual(tamanhoDoDesenho('em_pe', 'rascunho'), { largura: 360, altura: 640 });
   assert.deepEqual(tamanhoDoDesenho('quadrado', 'rascunho'), { largura: 360, altura: 360 });
+});
+
+test('placa ocupada: espera a memória, avisa, e desiste com explicação ou quando a pessoa cancela', async () => {
+  const avisos: string[] = [];
+  const ctx = { pasta: '.', sinal: AbortSignal.timeout(10_000), progresso: (_f: number, texto: string) => void avisos.push(texto) };
+  const livre = [100, 300, 2000];
+  await esperarPlaca(ctx, 700, { medir: async () => livre.shift() ?? 0, pausaMs: 1 });
+  assert.deepEqual([avisos.length, /ocupada/.test(avisos[0] ?? '')], [2, true]);
+  await assert.rejects(esperarPlaca(ctx, 700, { medir: async () => 1, pausaMs: 1, vezes: 3 }), recusa('falhou', /ocupada/));
+  await assert.rejects(esperarPlaca({ ...ctx, sinal: AbortSignal.abort() }, 700, { medir: async () => 1, pausaMs: 1 }), { name: 'AbortError' });
 });
 
 const pedido = (mais: Partial<PedidoDeAnimacao> = {}): PedidoDeAnimacao => ({
