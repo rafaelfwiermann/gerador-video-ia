@@ -1,0 +1,21 @@
+{
+  "name": "gerador-video-ia",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=24.12.0" },
+  "scripts": {
+    "conferir": "node scripts/conferir.mjs",
+    "lint": "oxlint --deny-warnings",
+    "tipos": "tsc",
+    "testes": "node --test \"testes/**/*.test.ts\""
+  },
+  "dependencies": {
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.12",
+    "oxlint": "1.99.0",
+    "typescript": "7.1.2"
+  }
+}
