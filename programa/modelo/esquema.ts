@@ -101,6 +101,7 @@ const Foto = z.strictObject({
   tipo: z.literal('foto'),
   midia: Id,
   camera: z.enum(['aproxima', 'afasta', 'direita', 'esquerda', 'parada']).default('aproxima'),
+  zoom: z.number().min(1).max(3).default(1).describe('1 mostra a foto inteira no quadro; aproxima em volta do foco'),
   foco: z.strictObject({ x: z.number().min(0).max(100), y: z.number().min(0).max(100) }).default({ x: 50, y: 50 }),
 });
 const VideoReal = z.strictObject({
@@ -118,7 +119,10 @@ const Texto = z.strictObject({
   cor: Cor.nullable().default(null),
   fundo: z.boolean().default(false),
   lugar: Lugar.nullable().default(null),
-  entrada: z.enum(['sobe', 'aparece', 'cresce', 'nenhuma']).default('sobe'),
+  entrada: z
+    .enum(['sobe', 'aparece', 'cresce', 'digita', 'conta', 'nenhuma'])
+    .default('sobe')
+    .describe('digita: letra por letra; conta: o número sobe até o valor escrito'),
 });
 const Passos = z.strictObject({
   ...base,
@@ -179,6 +183,7 @@ const cenaBase = {
   elementos: z.array(Elemento).max(60).default([]),
   sons: z.array(Som).max(60).default([]),
   passagem: z.enum(['corte', 'escurece', 'desliza']).default('corte'),
+  ar: z.enum(['nenhum', 'vento', 'chuva', 'poeira', 'bolhas']).default('nenhum').describe('movimento leve por cima da imagem'),
   respiroAntes: Segundos.default(0.35),
   respiroDepois: Segundos.default(0.55),
   duracaoMinima: z.number().min(0).max(600).default(0).describe('segundos; a cena cresce se a fala precisar de mais'),
@@ -220,7 +225,11 @@ export const Animacao = z.strictObject({
   bloco: Bloco.nullable().default(null),
 });
 
-export const CenaDeImagens = z.strictObject({ ...cenaBase, tipo: z.literal('imagens_reais') });
+export const CenaDeImagens = z.strictObject({
+  ...cenaBase,
+  tipo: z.literal('imagens_reais'),
+  busca: z.string().max(200).default('').describe('o que procurar para a foto desta cena, se ela ainda não tem uma'),
+});
 export const CenaAnimada = z.strictObject({
   ...cenaBase,
   tipo: z.literal('historia_animada'),
@@ -260,10 +269,16 @@ export const Video = z.strictObject({
   tema: z.string().max(2000).default(''),
   tipo: TipoDeVideo.describe('tipo das cenas novas; um vídeo pode misturar os dois'),
   formato: Formato,
+  duracaoAlvo: z.number().min(5).max(3600).nullable().default(null).describe('segundos pedidos ao criar; guia o roteiro, não corta nada'),
   visual: Visual.prefault({}),
   legenda: Legenda.prefault({}),
   musica: Musica.prefault({}),
   mixagem: Mixagem.prefault({}),
+  avisosAceitos: z
+    .array(z.strictObject({ aviso: z.string().max(200), marca: Sha256 }))
+    .max(500)
+    .default([])
+    .describe('avisos que a pessoa viu e deixou como estão; a marca é do texto do aviso'),
   personagens: z.array(Personagem).max(40).default([]),
   midias: z.array(Midia).max(500).default([]),
   cenas: z.array(Cena).max(200).default([]),

@@ -1,10 +1,13 @@
 import assert from 'node:assert/strict';
+import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { TestContext } from 'node:test';
+import { Ajustes } from '../programa/ajustes/ajustes.ts';
+import type { Cofre } from '../programa/ajustes/cofre.ts';
 import { hyperframes } from '../programa/encaixes/hyperframes.ts';
-import { imagensDeMentira, palavrasDeMentira, quadrosDeMentira, vozDeMentira } from '../programa/encaixes/mentira.ts';
+import { escritorDeMentira, imagensDeMentira, palavrasDeMentira, quadrosDeMentira, vozDeMentira } from '../programa/encaixes/mentira.ts';
 import type { Encaixes } from '../programa/encaixes/tipos.ts';
 import { ErroDoPedido } from '../programa/erros.ts';
 import { Fila, type Trabalho } from '../programa/fila.ts';
@@ -74,6 +77,7 @@ const escrever = async (pasta: string, nome: string, bytes: Uint8Array) => {
 
 export function encaixesDeTeste(mudar: Partial<Encaixes> = {}): Encaixes {
   return {
+    escritor: escritorDeMentira,
     voz: { ...vozDeMentira, nome: 'voz séria', deMentira: false },
     palavras: { ...palavrasDeMentira, deMentira: false },
     imagens: imagensDeMentira,
@@ -91,8 +95,25 @@ export function encaixesDeTeste(mudar: Partial<Encaixes> = {}): Encaixes {
   };
 }
 
+/** Fecha de verdade, com uma chave que só existe neste processo: funciona em qualquer sistema. */
+const SEGREDO = randomBytes(32);
+export const cofreDeTeste: Cofre = {
+  disponivel: true,
+  async fechar(texto) {
+    const iv = randomBytes(16);
+    const c = createCipheriv('aes-256-cbc', SEGREDO, iv);
+    return Buffer.concat([iv, c.update(texto, 'utf8'), c.final()]).toString('base64');
+  },
+  async abrir(fechado) {
+    const b = Buffer.from(fechado, 'base64');
+    const c = createDecipheriv('aes-256-cbc', SEGREDO, b.subarray(0, 16));
+    return Buffer.concat([c.update(b.subarray(16)), c.final()]).toString('utf8');
+  },
+};
+export const ajustesDeTeste = (pasta: string, ambiente: NodeJS.ProcessEnv = {}, cofre = cofreDeTeste) => new Ajustes(pasta, cofre, ambiente);
+
 export async function programaDeTeste(t: TestContext, encaixes = encaixesDeTeste()) {
-  const programa: Programa = { guarda: await guardaTemporaria(t), fila: new Fila(), encaixes };
+  const programa: Programa = { guarda: await guardaTemporaria(t), fila: new Fila(), encaixes, ajustes: ajustesDeTeste(await pastaTemporaria(t)) };
   t.after(() => programa.fila.encerrar());
   const como = (autor: Contexto['autor']) => (nome: string, entrada: Record<string, unknown> = {}) =>
     executar({ ...programa, autor }, nome, entrada);

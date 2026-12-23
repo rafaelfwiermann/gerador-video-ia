@@ -12,7 +12,7 @@ import { Fila } from '../programa/fila.ts';
 import { Guarda } from '../programa/guarda/guarda.ts';
 import { acharLigado, anotarLigado, esperarLigado } from '../programa/servidor/estado.ts';
 import { ligarServidor } from '../programa/servidor/servidor.ts';
-import { pastaTemporaria } from './apoio.ts';
+import { ajustesDeTeste, pastaTemporaria } from './apoio.ts';
 
 interface Resposta {
   ok: boolean;
@@ -24,7 +24,7 @@ interface Resposta {
 
 async function conectar(t: TestContext, pasta: string) {
   const cliente = new Client({ name: 'cliente-de-teste', version: '1.0.0' });
-  const env = { ...getDefaultEnvironment(), GERADOR_PASTA: pasta };
+  const env = { ...getDefaultEnvironment(), GERADOR_PASTA: pasta, GERADOR_AJUSTES: join(pasta, '_ajustes') };
   await cliente.connect(new StdioClientTransport({ command: process.execPath, args: ['programa/mcp/iniciar.ts'], env }));
   t.after(() => cliente.close());
   const chamar = async (name: string, args: Record<string, unknown> = {}): Promise<Resposta> => {
@@ -40,7 +40,8 @@ async function conectar(t: TestContext, pasta: string) {
 
 test('prova: criar do zero, alterar, ver, desfazer só a IA e ter o MP4 recusado', async (t) => {
   const pasta = await pastaTemporaria(t);
-  const programa = { guarda: new Guarda(pasta), fila: new Fila(join(pasta, '_trabalho')), encaixes: encaixesAtuais(join(pasta, '_hyperframes')) };
+  const ajustes = ajustesDeTeste(join(pasta, '_ajustes'));
+  const programa = { ajustes, guarda: new Guarda(pasta), fila: new Fila(join(pasta, '_trabalho')), encaixes: encaixesAtuais(join(pasta, '_hyperframes'), ajustes) };
   const s = await ligarServidor(programa, { porta: 0, tela: join(pasta, '_tela'), abrirTela: () => {}, desligar: () => {} });
   t.after(() => s.fechar());
   await anotarLigado(pasta, { porta: s.porta, pid: process.pid, chaveDaIa: s.chaveDaIa });
@@ -124,7 +125,7 @@ test('prova: criar do zero, alterar, ver, desfazer só a IA e ter o MP4 recusado
 
 test('três cliques ao mesmo tempo ligam um programa só', async (t) => {
   const pasta = await pastaTemporaria(t);
-  const opcoes = { env: { ...process.env, GERADOR_PASTA: pasta }, stdio: ['ignore', 'pipe', 'inherit'] as ['ignore', 'pipe', 'inherit'] };
+  const opcoes = { env: { ...process.env, GERADOR_PASTA: pasta, GERADOR_AJUSTES: join(pasta, '_ajustes') }, stdio: ['ignore', 'pipe', 'inherit'] as ['ignore', 'pipe', 'inherit'] };
   const cliques = [1, 2, 3].map(() => {
     const p = spawn(process.execPath, ['programa/servidor/ligar.ts', '--sem-tela'], opcoes);
     let saida = '';
@@ -141,7 +142,7 @@ test('três cliques ao mesmo tempo ligam um programa só', async (t) => {
 
 test('com o programa desligado, o MCP liga sozinho; os exemplos nascem inteiros', async (t) => {
   const pasta = await pastaTemporaria(t);
-  const ligar = (...args: string[]) => promisify(execFile)(process.execPath, ['programa/servidor/ligar.ts', ...args], { env: { ...process.env, GERADOR_PASTA: pasta } });
+  const ligar = (...args: string[]) => promisify(execFile)(process.execPath, ['programa/servidor/ligar.ts', ...args], { env: { ...process.env, GERADOR_PASTA: pasta, GERADOR_AJUSTES: join(pasta, '_ajustes') } });
   const { chamar } = await conectar(t, pasta);
   try {
     for (const qual of ['sino_da_padaria', 'de_onde_vem_a_chuva']) {

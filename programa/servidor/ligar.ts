@@ -1,6 +1,8 @@
 /** Liga ou desliga o programa. Uso: node programa/servidor/ligar.ts [--sem-tela | --desligar] */
 import { mkdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
+import { Ajustes, pastaDosAjustes } from '../ajustes/ajustes.ts';
+import { cofreDoWindows } from '../ajustes/cofre.ts';
 import { mostrarParaPessoa } from '../chrome.ts';
 import { encaixesAtuais } from '../encaixes/index.ts';
 import { Fila } from '../fila.ts';
@@ -37,10 +39,13 @@ if (desligar) {
 } else {
   // Sobras de um desligamento no meio de um trabalho.
   await rm(join(pasta, '_trabalho'), { recursive: true, force: true });
+  const ajustes = new Ajustes(pastaDosAjustes(), cofreDoWindows);
+  await ajustes.trazerAntigas(join(pasta, '_imagens')).catch(() => console.error('Não deu para trazer a chave antiga das imagens. Cole de novo nas Configurações.'));
   const programa = {
+    ajustes,
     guarda: new Guarda(pasta),
     fila: new Fila(join(pasta, '_trabalho')),
-    encaixes: encaixesAtuais(join(pasta, '_hyperframes')),
+    encaixes: encaixesAtuais(join(pasta, '_hyperframes'), ajustes),
   };
   let saindo = false;
   const sair = async () => {

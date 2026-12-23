@@ -1,7 +1,8 @@
 /** Guarda os vídeos em disco: uma pasta por vídeo, uma versão por mudança e o histórico de quem mudou o quê. */
 import { randomBytes } from 'node:crypto';
 import { EventEmitter } from 'node:events';
-import { mkdir, readdir, rename } from 'node:fs/promises';
+import { constants, existsSync } from 'node:fs';
+import { cp, mkdir, readdir, rename, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import * as z from 'zod';
 import { ErroDoPedido } from '../erros.ts';
@@ -37,6 +38,12 @@ export interface MudancaNaLista {
   efeito: Efeito;
 }
 export type Efeito = 'mudou' | 'desfez' | 'refez';
+export interface NaLixeira {
+  item: string;
+  video: string;
+  titulo: string;
+  quando: string;
+}
 export interface VideoComProblema {
   video: string;
   motivo: string;
@@ -54,6 +61,9 @@ export type EmConflito = 'avisar' | 'manter_posteriores';
 
 /** Igual ao video.json, gravada logo depois dele. Só é lida se ele estiver ilegível. */
 const COPIA = 'video.copia.json';
+const LIXEIRA = '_lixeira';
+/** Na lixeira, o nome da pasta é o id do vídeo e o momento em que ele foi apagado. */
+const ITEM = /^([a-z0-9][a-z0-9-]{0,47})-(\d{13})$/;
 const ID = /^[a-z0-9][a-z0-9-]{0,47}$/;
 
 const apelido = (titulo: string) =>
@@ -153,6 +163,42 @@ export class Guarda {
       await this.#conferirVersao(antes, pedido);
       return this.#aplicar(antes, pedido, mudar);
     });
+  }
+
+  /** Deixa o vídeo como estava logo depois de uma mudança. É uma mudança nova: dá para desfazer. */
+  voltarPara(id: string, alvo: number, pedido: Omit<Pedido, 'descricao'>): Promise<Video> {
+    return this.#emOrdem(id, async () => {
+      const hoje = await this.ler(id);
+      await this.#conferirVersao(hoje, pedido);
+      const todas = await this.#mudancas(id);
+      const escolhida = todas.find((m) => m.versao === alvo);
+      const depoisDela = todas.filter((m) => m.versao > alvo).toReversed();
+      if (!escolhida || alvo >= hoje.versao) throw naoDa(`Não dá para voltar à mudança ${alvo}.`);
+      if (depoisDela.length !== hoje.versao - alvo) throw naoDa('Falta um pedaço do histórico entre esse ponto e hoje.');
+      let rascunho = hoje;
+      // Da mais nova para a mais antiga, cada uma se desfaz inteira: não há como dar conflito.
+      for (const m of depoisDela) {
+        const passo = desfazerPassos(rascunho, m.passos);
+        if (passo.conflitos.length) throw naoDa(`O histórico não bate com o vídeo na mudança ${m.versao}.`);
+        rascunho = passo.video;
+      }
+      const depois = validar({ ...rascunho, versao: hoje.versao + 1 });
+      await aproveitarProntas(this.pasta(id), depois);
+      const passos = diferenca(hoje, depois);
+      if (!passos.length) throw naoDa('O vídeo já está igual a esse ponto.');
+      await this.#gravar(depois, { autor: pedido.autor, descricao: `Voltou ao ponto ${alvo}: ${escolhida.descricao}`.slice(0, 300), passos, desfez: null });
+      return depois;
+    });
+  }
+
+  /** Mudança sobre a versão de hoje, qualquer que seja. Só para trabalho do programa; `mudar` confere se ainda vale. */
+  alterarAgora(id: string, pedido: Omit<Pedido, 'versaoLida' | 'exata'>, mudar: (video: Video) => void): Promise<Video> {
+    return this.#emOrdem(id, async () => this.#aplicar(await this.ler(id), pedido, mudar));
+  }
+
+  /** Espera a vez neste vídeo. Para quem grava ao lado do video.json, como as aprovações. */
+  naVez<T>(id: string, fazer: () => Promise<T>): Promise<T> {
+    return this.#emOrdem(id, fazer);
   }
 
   /**
@@ -270,14 +316,65 @@ export class Guarda {
     });
   }
 
-  /** Tira o vídeo da lista sem apagar os arquivos. */
+  /** Outro vídeo igual, em outra pasta. Começa sem histórico e sem aprovação. */
+  copiar(id: string, titulo: string | null, autor: Autor): Promise<Video> {
+    return this.#emOrdem(id, async () => {
+      const original = await this.ler(id);
+      const nome = titulo ?? `${original.titulo.slice(0, 190)} (cópia)`;
+      const novo = validar({ ...original, titulo: nome, id: `${apelido(nome)}-${randomBytes(3).toString('hex')}`, versao: 1 });
+      const pasta = this.pasta(novo.id);
+      try {
+        await Promise.all(['entrada', 'historico'].map((p) => mkdir(join(pasta, p), { recursive: true })));
+        // Onde o disco permite, a cópia não ocupa espaço até alguém mudar o arquivo.
+        await cp(join(this.pasta(id), 'midia'), join(pasta, 'midia'), { recursive: true, mode: constants.COPYFILE_FICLONE });
+        await this.#gravar(novo, { autor, descricao: `Copiou de ${original.titulo}`.slice(0, 300), passos: [], desfez: null });
+      } catch (erro) {
+        await rm(pasta, { recursive: true, force: true }).catch(() => {});
+        throw erro;
+      }
+      return novo;
+    });
+  }
+
+  async listarLixeira(): Promise<NaLixeira[]> {
+    const nomes = await readdir(join(this.raiz, LIXEIRA)).catch(() => []);
+    const lidos = nomes.flatMap((item) => {
+      const [, video, quando] = ITEM.exec(item) ?? [];
+      return video && quando ? [{ item, video, quando: Number(quando) }] : [];
+    });
+    return Promise.all(
+      lidos
+        .toSorted((a, b) => b.quando - a.quando)
+        .map(async ({ item, video, quando }) => {
+          const lido = (await lerJson(join(this.raiz, LIXEIRA, item, 'video.json')).catch(() => null)) as { titulo?: unknown } | null;
+          return { item, video, titulo: typeof lido?.titulo === 'string' ? lido.titulo : video, quando: new Date(quando).toISOString() };
+        }),
+    );
+  }
+
+  recuperar(item: string, autor: Autor): Promise<Video> {
+    const [, id = ''] = ITEM.exec(item) ?? [];
+    return this.#emOrdem(id, async () => {
+      const origem = join(this.raiz, LIXEIRA, item);
+      if (!id || !existsSync(origem)) throw new ErroDoPedido('nao_encontrado', 'Este vídeo não está na lixeira.', 'Use listar_lixeira para ver o que há nela.');
+      if (existsSync(this.pasta(id))) {
+        throw new ErroDoPedido('conflito', 'Já existe um vídeo com este mesmo id na lista. Nada foi trocado.', 'Mande o que está na lista para a lixeira antes, se quiser este de volta.');
+      }
+      await rename(origem, this.pasta(id));
+      const video = await this.ler(id);
+      this.eventos.emit('mudou', { video: id, versao: video.versao, autor, descricao: 'Voltou da lixeira' });
+      return video;
+    });
+  }
+
+  /** Tira o vídeo da lista sem apagar os arquivos. Devolve o nome dele na lixeira. */
   mandarParaLixeira(id: string): Promise<string> {
     return this.#emOrdem(id, async () => {
       await this.ler(id);
-      const destino = join(this.raiz, '_lixeira', `${id}-${Date.now()}`);
-      await mkdir(join(this.raiz, '_lixeira'), { recursive: true });
-      await rename(this.pasta(id), destino);
-      return destino;
+      const item = `${id}-${Date.now()}`;
+      await mkdir(join(this.raiz, LIXEIRA), { recursive: true });
+      await rename(this.pasta(id), join(this.raiz, LIXEIRA, item));
+      return item;
     });
   }
 

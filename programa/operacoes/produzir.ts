@@ -2,167 +2,19 @@ import { copyFile, mkdir, readFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import * as z from 'zod';
 import { ErroDoPedido } from '../erros.ts';
-import type { ContextoDoTrabalho, ImagemAchada, PedidoDeAnimacao } from '../encaixes/tipos.ts';
-import type { Fila, Trabalho } from '../fila.ts';
-import { aprovacoes, aprovar, retirarAprovacao } from '../guarda/aprovacao.ts';
+import type { ImagemAchada } from '../encaixes/tipos.ts';
+import type { Trabalho } from '../fila.ts';
+import { aprovacoes, aprovar, retirarAprovacao, type Aprovavel } from '../guarda/aprovacao.ts';
 import { caminhoSeguro } from '../guarda/caminhos.ts';
 import { copiarParaMidia } from '../guarda/midias.ts';
-import { acharPronta, guardarPronta } from '../guarda/prontas.ts';
-import { Licenca, Midia, type Bloco, type CenaAnimada, type Gravacao, type Video } from '../modelo/esquema.ts';
-import { gravacaoVale, impressao, pedidoDeVoz } from '../modelo/impressao.ts';
-import { separar } from '../modelo/palavras.ts';
-import { falas } from '../modelo/percorrer.ts';
-import { blocoVale, pedidoDeAnimacao } from '../modelo/producao.ts';
-import { linhaDoTempo } from '../modelo/tempo.ts';
+import { Licenca, Midia, type Video } from '../modelo/esquema.ts';
+import { impressao } from '../modelo/impressao.ts';
 import { prepararMontagem } from '../montagem/pasta.ts';
 import { duracaoDoWav } from '../som.ts';
-import { arquivosTrocados, problemas } from '../verificacao.ts';
+import { arquivosTrocados, problemas, type Problema } from '../verificacao.ts';
 import { DoVideo, ParaMudar, proximoPasso, respostaDoVideo } from './comum.ts';
 import { operacao, type Contexto } from './tipos.ts';
-
-type Pedida = { trabalho: Trabalho; jaIndo: boolean };
-
-/** Reaproveita o trabalho em andamento só se ele já vai fazer tudo que foi pedido agora. */
-function emUmTrabalho(ctx: Contexto, pedido: Parameters<Fila['adicionar']>[0], fazer: Parameters<Fila['adicionar']>[1]): Pedida {
-  const jaIndo = ctx.fila.quemFaz(pedido.video, pedido.tipo, pedido.cobre);
-  return { trabalho: jaIndo ?? ctx.fila.adicionar(pedido, fazer), jaIndo: jaIndo !== undefined };
-}
-
-/* ---------- voz ---------- */
-
-async function gravarFala(ctx: Contexto, pasta: string, pedido: ReturnType<typeof pedidoDeVoz>, trabalho: ContextoDoTrabalho): Promise<Gravacao> {
-  const { voz, palavras } = ctx.encaixes;
-  const marca = impressao(pedido);
-  const motor = `${voz.nome} + ${palavras.nome}`;
-  const pronta = await acharPronta(pasta, 'vozes', marca);
-  if (pronta?.motor === motor) return pronta;
-  const { arquivo } = await voz.gravar(
-    { texto: pedido.texto, jeito: pedido.jeito, voz: pedido.voz?.id ?? '', velocidade: pedido.voz?.velocidade ?? 1 },
-    trabalho,
-  );
-  const duracao = duracaoDoWav(await readFile(arquivo));
-  if (!duracao) throw new Error('O motor de voz não devolveu um WAV válido.');
-  const soltas = separar(pedido.texto);
-  const medidas = await palavras.medir({ arquivo, texto: pedido.texto, palavras: soltas, duracao }, trabalho);
-  const emOrdem = medidas.every((p, i) => p.fim >= p.inicio && p.inicio >= (medidas[i - 1]?.inicio ?? 0) && p.fim <= duracao + 0.05);
-  if (medidas.length !== soltas.length || !emOrdem) {
-    throw new Error(`O medidor devolveu ${medidas.length} palavra(s) para ${soltas.length}, ou fora de ordem.`);
-  }
-  const copia = await copiarParaMidia(pasta, arquivo, 'vozes');
-  const gravacao: Gravacao = {
-    arquivo: copia.arquivo,
-    sha256: copia.sha256,
-    duracao,
-    palavras: medidas.map((p, i) => ({ texto: soltas[i] ?? p.texto, inicio: p.inicio, fim: p.fim })),
-    pedido: marca,
-    motor,
-    deMentira: voz.deMentira || palavras.deMentira,
-  };
-  await guardarPronta(pasta, 'vozes', gravacao);
-  return gravacao;
-}
-
-/** Com o motor real ligado, a voz de teste conta como falta. */
-function vozesQueFaltam({ encaixes }: Contexto, video: Video) {
-  const deVerdade = !encaixes.voz.deMentira && !encaixes.palavras.deMentira;
-  return falas(video).filter(({ fala }) => !gravacaoVale(video, fala) || (deVerdade && fala.gravacao?.deMentira));
-}
-
-function gerarVozes(ctx: Contexto, video: Video): Pedida {
-  const faltam = vozesQueFaltam(ctx, video);
-  if (!faltam.length) throw new ErroDoPedido('invalido', 'Todas as vozes já estão gravadas.', 'Siga para as cenas ou use verificar.');
-  const cobre = faltam.map(({ fala }) => impressao(pedidoDeVoz(video, fala)));
-  return emUmTrabalho(ctx, { video: video.id, tipo: 'vozes', faixa: 'pesada', cobre }, async (trabalho) => {
-    const prontas = new Map<string, Gravacao>();
-    // Pode ter esperado na fila: vale o que falta agora, não o que faltava no pedido.
-    const agora = vozesQueFaltam(ctx, await ctx.guarda.ler(video.id));
-    for (const [n, { fala: { id } }] of agora.entries()) {
-      trabalho.sinal.throwIfAborted();
-      trabalho.progresso(n / agora.length, `Gravando a fala ${n + 1} de ${agora.length}`);
-      const hoje = await ctx.guarda.ler(video.id);
-      const fala = falas(hoje).find((f) => f.fala.id === id)?.fala;
-      if (fala) prontas.set(id, await gravarFala(ctx, ctx.guarda.pasta(video.id), pedidoDeVoz(hoje, fala), trabalho));
-    }
-    trabalho.sinal.throwIfAborted();
-    let entraram = 0;
-    const depois = await ctx.guarda.guardarProducao(video.id, `Gravou ${prontas.size} fala(s)`, (v) => {
-      for (const { fala } of falas(v)) {
-        const nova = prontas.get(fala.id);
-        // Se o texto mudou enquanto gravava, esta gravação não serve mais.
-        if (nova && nova.pedido === impressao(pedidoDeVoz(v, fala))) {
-          fala.gravacao = nova;
-          entraram++;
-        }
-      }
-    });
-    return { gravadas: entraram, mudaramNoMeio: prontas.size - entraram, versao: depois.versao, duracao: linhaDoTempo(depois).duracao };
-  });
-}
-
-/* ---------- animação 3D ---------- */
-
-function cenasQueFaltam({ encaixes }: Contexto, video: Video): CenaAnimada[] {
-  return video.cenas
-    .filter((c) => c.tipo === 'historia_animada')
-    .filter((c) => !blocoVale(video, c) || (!encaixes.motor3d.deMentira && c.animacao.bloco?.deMentira));
-}
-const temVoz = (video: Video, cena: CenaAnimada) => cena.falas.every((f) => gravacaoVale(video, f));
-
-async function desenharCena(ctx: Contexto, pasta: string, pedido: PedidoDeAnimacao, trabalho: ContextoDoTrabalho): Promise<Bloco> {
-  const { motor3d } = ctx.encaixes;
-  const marca = impressao(pedido);
-  const pronto = await acharPronta(pasta, 'blocos', marca);
-  if (pronto?.motor === motor3d.nome) return pronto;
-  const feito = await motor3d.animar(pedido, trabalho);
-  if (Math.abs(feito.duracao - pedido.duracao) > 1 / pedido.quadrosPorSegundo) {
-    throw new Error(`O motor 3D devolveu ${feito.duracao} s; a cena tem ${pedido.duracao} s.`);
-  }
-  const { arquivo, sha256, tipo } = await copiarParaMidia(pasta, feito.arquivo, 'blocos');
-  if (tipo !== 'video') throw new Error('O motor 3D não devolveu um vídeo.');
-  const bloco: Bloco = { arquivo, sha256, duracao: feito.duracao, pedido: marca, motor: motor3d.nome, deMentira: motor3d.deMentira };
-  await guardarPronta(pasta, 'blocos', bloco);
-  return bloco;
-}
-
-function gerarAnimacoes(ctx: Contexto, video: Video): Pedida {
-  const faltam = cenasQueFaltam(ctx, video);
-  if (!faltam.length) throw new ErroDoPedido('invalido', 'Não há animação para fazer.', 'Use verificar para ver o que falta.');
-  const semVoz = faltam.find((c) => !temVoz(video, c));
-  if (semVoz) {
-    throw new ErroDoPedido('invalido', `A cena ${semVoz.id} ainda não tem a voz gravada, e a animação obedece à voz.`, 'Use gerar com oQue "vozes" primeiro.');
-  }
-  const cobre = faltam.map((c) => impressao(pedidoDeAnimacao(video, c)));
-  return emUmTrabalho(ctx, { video: video.id, tipo: 'animacoes', faixa: 'pesada', cobre }, async (trabalho) => {
-    let entraram = 0;
-    let mudaramNoMeio = 0;
-    const agora = cenasQueFaltam(ctx, await ctx.guarda.ler(video.id));
-    for (const [n, { id }] of agora.entries()) {
-      trabalho.sinal.throwIfAborted();
-      const parte = (f: number, texto: string) => trabalho.progresso((n + f) / agora.length, texto);
-      parte(0, `Animando a cena ${n + 1} de ${agora.length}`);
-      // Vale o último pedido: a cena pode ter mudado enquanto as outras eram feitas.
-      const hoje = await ctx.guarda.ler(video.id);
-      const cena = cenasQueFaltam(ctx, hoje).find((c) => c.id === id);
-      if (!cena || !temVoz(hoje, cena)) {
-        mudaramNoMeio++;
-        continue;
-      }
-      const bloco = await desenharCena(ctx, ctx.guarda.pasta(video.id), pedidoDeAnimacao(hoje, cena), { ...trabalho, progresso: parte });
-      trabalho.sinal.throwIfAborted();
-      // Salva cena por cena: se parar no meio, o que ficou pronto fica.
-      let entrou = false;
-      await ctx.guarda.guardarProducao(video.id, `Animou a cena ${cena.titulo || id}`, (v) => {
-        const atual = v.cenas.find((c) => c.id === id);
-        if (atual?.tipo !== 'historia_animada' || impressao(pedidoDeAnimacao(v, atual)) !== bloco.pedido) return;
-        atual.animacao.bloco = bloco;
-        entrou = true;
-      });
-      if (entrou) entraram++;
-      else mudaramNoMeio++;
-    }
-    return { animadas: entraram, mudaramNoMeio };
-  });
-}
+import { emUmTrabalho, gerarAnimacoes, gerarVozes, produzirTudo, type Pedida } from './trabalhos.ts';
 
 /* ---------- MP4 final ---------- */
 
@@ -218,7 +70,7 @@ const lembrar = (video: string, imagem: ImagemAchada): string => {
   return id;
 };
 
-const proximoDoTrabalho = async (ctx: Contexto, t: Trabalho): Promise<string> => {
+export const proximoDoTrabalho = async (ctx: Contexto, t: Trabalho): Promise<string> => {
   if (t.estado === 'pronto') return proximoPasso(ctx, await ctx.guarda.ler(t.video));
   if (t.estado === 'falhou') return 'Leia o erro, corrija e peça de novo. O que já ficou pronto é aproveitado.';
   if (t.estado === 'cancelado') return 'Foi cancelado. Peça de novo quando quiser.';
@@ -347,18 +199,25 @@ export const operacoesDeProducao = [
   operacao({
     ...pessoa,
     nome: 'aprovar',
-    titulo: 'Aprovar a voz ou o vídeo',
-    descricao: 'Registra que a pessoa ouviu a voz ou assistiu ao vídeo desta versão. Só a tela pode pedir.',
-    entrada: z.strictObject({ ...ParaMudar, oQue: z.enum(['voz', 'video']) }),
+    titulo: 'Aprovar o roteiro, a voz ou o vídeo',
+    descricao:
+      'Registra que a pessoa leu o roteiro, ouviu a voz ou assistiu ao vídeo desta versão. Só a tela pode pedir. Aprovar o roteiro já começa as vozes, as fotos e os desenhos.',
+    entrada: z.strictObject({ ...ParaMudar, oQue: z.enum(['roteiro', 'voz', 'video']) }),
     async fazer(ctx, { video: id, versaoLida, oQue }) {
       // Uma mudança vazia confere a versão: ninguém aprova o que não viu.
       const video = await ctx.guarda.alterar(id, { versaoLida, autor: ctx.autor, descricao: '', exata: true }, () => {});
-      const impedem = problemas(video).filter((p) => p.nivel === 'arrumar' && (oQue === 'video' || p.codigo === 'sem_voz'));
+      const barra: Record<Aprovavel, (p: Problema) => boolean> = {
+        roteiro: (p) => p.codigo === 'sem_cenas',
+        voz: (p) => p.codigo === 'sem_voz' || p.codigo === 'sem_cenas',
+        video: (p) => p.nivel === 'arrumar',
+      };
+      const impedem = problemas(video).filter(barra[oQue]);
       if (impedem.length) {
         throw new ErroDoPedido('invalido', `Ainda não dá para aprovar: ${impedem.map((p) => p.texto).join(' ')}`, 'Resolva estes pontos primeiro.', { problemas: impedem });
       }
       await aprovar(ctx.guarda, video, oQue);
-      return respostaDoVideo(ctx, video, { aprovado: await aprovacoes(ctx.guarda, video) });
+      const trabalho = oQue === 'roteiro' ? produzirTudo(ctx, video) : null;
+      return respostaDoVideo(ctx, video, { aprovado: await aprovacoes(ctx.guarda, video), ...(trabalho ? { trabalho } : {}) });
     },
   }),
   operacao({
@@ -366,7 +225,7 @@ export const operacoesDeProducao = [
     nome: 'retirar_aprovacao',
     titulo: 'Retirar a aprovação',
     descricao: 'Volta atrás em uma aprovação.',
-    entrada: z.strictObject({ ...DoVideo, oQue: z.enum(['voz', 'video']) }),
+    entrada: z.strictObject({ ...DoVideo, oQue: z.enum(['roteiro', 'voz', 'video']) }),
     async fazer(ctx, { video: id, oQue }) {
       const video = await ctx.guarda.ler(id);
       await retirarAprovacao(ctx.guarda, video, oQue);
@@ -389,8 +248,8 @@ export const operacoesDeProducao = [
             return ctx.fila.esperar(t.id, 10_000);
           }),
       );
-      await ctx.guarda.mandarParaLixeira(id);
-      return { dados: { video: id }, proximo: 'O vídeo está na pasta _lixeira, dentro da pasta de vídeos.' };
+      const item = await ctx.guarda.mandarParaLixeira(id);
+      return { dados: { video: id, item }, proximo: 'O vídeo está na lixeira. Para trazer de volta, use recuperar_video com este item.' };
     },
   }),
 ];
