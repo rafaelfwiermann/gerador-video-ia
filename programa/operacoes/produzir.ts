@@ -248,8 +248,8 @@ export const operacoesDeProducao = [
             return ctx.fila.esperar(t.id, 10_000);
           }),
       );
-      await ctx.guarda.mandarParaLixeira(id);
-      return { dados: { video: id }, proximo: 'O vídeo está na pasta _lixeira, dentro da pasta de vídeos.' };
+      const item = await ctx.guarda.mandarParaLixeira(id);
+      return { dados: { video: id, item }, proximo: 'O vídeo está na lixeira. Para trazer de volta, use recuperar_video com este item.' };
     },
   }),
 ];

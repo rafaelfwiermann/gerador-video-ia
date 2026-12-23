@@ -269,6 +269,11 @@ export const Video = z.strictObject({
   legenda: Legenda.prefault({}),
   musica: Musica.prefault({}),
   mixagem: Mixagem.prefault({}),
+  avisosAceitos: z
+    .array(z.strictObject({ aviso: z.string().max(200), marca: Sha256 }))
+    .max(500)
+    .default([])
+    .describe('avisos que a pessoa viu e deixou como estão; a marca é do texto do aviso'),
   personagens: z.array(Personagem).max(40).default([]),
   midias: z.array(Midia).max(500).default([]),
   cenas: z.array(Cena).max(200).default([]),

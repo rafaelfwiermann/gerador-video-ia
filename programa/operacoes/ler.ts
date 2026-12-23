@@ -114,14 +114,15 @@ export const operacoesDeLeitura = [
     ...leitura,
     nome: 'verificar',
     titulo: 'Verificar problemas',
-    descricao: 'Procura o que falta ou está errado e diz como resolver. "arrumar" impede o MP4; "olhar" é só aviso.',
+    descricao: 'Procura o que falta ou está errado e diz como resolver. "arrumar" impede o MP4; "olhar" é só aviso. Se "conserto" vier preenchido, consertar_aviso resolve com o id.',
     entrada: z.strictObject(DoVideo),
     async fazer(ctx, { video: id }) {
       const video = await ctx.guarda.ler(id);
       const lista = [...problemas(video), ...(await arquivosTrocados(ctx.guarda, video))];
       const arrumar = lista.filter((p) => p.nivel === 'arrumar').length;
+      const olhar = lista.filter((p) => p.nivel === 'olhar' && !p.aceito).length;
       return {
-        dados: { versao: video.versao, arrumar, olhar: lista.length - arrumar, problemas: lista },
+        dados: { versao: video.versao, arrumar, olhar, problemas: lista },
         proximo: await proximoPasso(ctx, video),
       };
     },

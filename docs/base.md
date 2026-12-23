@@ -75,7 +75,7 @@ previa.postMessage({ para: 'previa', pedido: 'experimentar', peca: 't1', estilo:
 |---|---|
 | Criar | `opcoes`, `criar_do_tema`, `acompanhar_geracao`, `aprovar` (`roteiro`) |
 | Escrever o próprio roteiro | `criar_video`, `salvar_roteiro`, `produzir` |
-| Meus vídeos | `listar_videos`, `apagar_video` (vai para a lixeira) |
+| Meus vídeos | `listar_videos`, `copiar_video`, `apagar_video` (vai para a lixeira), `listar_lixeira`, `recuperar_video` |
 | Trocar a fala | `alterar_cena` com `ajustes: [{"id":"f1","texto":"..."}]`, depois `gerar` (`vozes`) |
 | Mudar texto, tamanho, cor ou lugar | `alterar_cena` com `ajustes` |
 | Prender à palavra, com as palavras na linha do tempo | `linha_do_tempo`, `prender` |
@@ -113,11 +113,11 @@ Contrato fechado. "Etapa" diz em que PR cada uma chega; `GET /api` mostra as que
 | 2 | `aprovar` com `oQue: "roteiro"` (só a pessoa) | | `aprovado`, `trabalho`: vozes, fotos e desenhos começam sozinhos |
 | 2 | `produzir` * | | `trabalho`: faz tudo que falta, na ordem |
 | 3 | `copiar_video` * | `titulo` | `video` (o novo) |
-| 3 | `listar_lixeira` (sem `video`) | | `videos: [{ item, titulo, quando }]` |
+| 3 | `listar_lixeira` (sem `video`) | | `videos: [{ item, video, titulo, quando }]`. `apagar_video` também devolve o `item`, para um botão "desfazer" |
 | 3 | `recuperar_video` (sem `video`) | `item` | `video` |
-| 3 | `exportar_legenda` * | `formato` (`srt` ou `vtt`) | `nome`, `texto` |
+| 3 | `exportar_legenda` * | `formato` (`srt` ou `vtt`) | `nome`, `texto`, `medida` (`false`: falta voz, os tempos vão mudar) |
 | 3 | `exportar_creditos` * | | `nome`, `texto`, `faltam` |
-| 3 | `consertar_aviso` | `aviso` (o `id` que vem em `verificar`) | `feito`, `trabalho` se precisar gerar |
+| 3 | `consertar_aviso` | `aviso` (o `id` que vem em `verificar`) ou `todos` | `feito`, `trabalho` se precisar gerar |
 | 3 | `aceitar_aviso` (só a pessoa) | `aviso`, `aceito` (padrão `true`) | |
 | 4 | `andamento` * | | `pecas: [{ tipo, cena, fala, estado, temAntiga, erro, faltaSegundos }]`, `faltaSegundos` |
 | 4 | `voltar_para` | `mudanca` (número do histórico) | |
@@ -132,6 +132,10 @@ Campos novos em peças que já existiam, todos por `alterar_cena`:
 - **Som:** `corte`, `duracao` e `atraso`. O `atraso` é do programa: mantém junto um som dividido.
 - **Cena de fotos:** `busca`, o texto que `produzir` usa para achar a foto (muda em `campos`).
 - **Foto (etapa 4):** `zoom`, de 1 a 3.
+
+### Avisos
+
+`verificar` traz em cada problema: `id`, `nivel`, `texto`, `resolver`, `conserto` (o texto do botão, ou `null` se precisa de uma escolha) e `aceito`. Esconda os aceitos. `aceitar_aviso` só vale para `olhar`; se o motivo mudar, o aviso volta. Aceitar não derruba a aprovação do vídeo.
 
 ### Criar com um clique
 
@@ -153,7 +157,7 @@ Em `ajustar_video`, um personagem enviado troca o antigo por inteiro. Para mudar
 - **Texto da busca:** alternativas separadas por `|`, da específica à ampla: `Mercado Ver-o-Peso Belém | feira de peixe | fish market`.
 - **Cada achado traz:** título, autor, licença com link, página, data, `credito` (linha pronta), `precisaDeCredito` e `avisos`. Os avisos gerais (fonte fora, sem chave) vêm no primeiro.
 - **`miniatura`** é um link da fonte, só para a lista de escolha. A prévia e o vídeo usam sempre o arquivo baixado.
-- **Créditos do vídeo:** `creditosDoVideo(mídias)`, em `programa/encaixes/imagens.ts`. Ainda falta uma operação que entregue esse texto à tela e à IA.
+- **Créditos do vídeo:** `creditosDoVideo(mídias)`, em `programa/encaixes/imagens.ts`. A operação `exportar_creditos` entrega esse texto.
 - **Vídeos curtos:** a peça já busca e baixa (`tipo: "video"`), mas `buscar_imagens` ainda não pede vídeo e `usar_imagem` ainda recusa.
 - **Escolhas da pessoa:** em `videos/_imagens/config.json` (fora do Git): `{"pexelsChave": "...", "aceitarCompartilhaIgual": false}`. A chave também vale pela variável `PEXELS_API_KEY`.
 - **Limites:** o Openverse sem chave aceita cerca de 10 buscas por dia; o programa só o usa quando falta resultado. O Wikimedia pede um contato na identificação; o programa manda uma genérica, e a fonte pode passar a recusar. As buscas ficam guardadas por 24 h.

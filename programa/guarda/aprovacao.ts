@@ -20,7 +20,8 @@ interface Aprovacao {
 const conteudo = (video: Video, oQue: Aprovavel): string => {
   if (oQue === 'roteiro') return impressao(falas(video).map(({ cena, fala }) => [cena.id, fala.id, fala.personagem, fala.texto]));
   if (oQue === 'voz') return impressao(falas(video).map(({ fala }) => [fala.id, fala.texto, fala.pausaAntes, fala.gravacao?.sha256 ?? null]));
-  return impressao({ ...video, versao: 0 });
+  // Aceitar um aviso não muda nada do que se vê ou ouve.
+  return impressao({ ...video, versao: 0, avisosAceitos: [] });
 };
 
 const arquivo = (guarda: Guarda, video: Video) => join(guarda.pasta(video.id), 'aprovacoes.json');
