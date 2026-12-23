@@ -33,7 +33,7 @@ export function cenaParaLer(video: Video, cena: Cena): Record<string, unknown> {
     return { ...resto, gravada: gravacao !== null, voz: estado(gravacao !== null, gravacaoVale(video, fala)) };
   });
   if (cena.tipo !== 'historia_animada') return { ...cena, falas };
-  const { bloco, ...animacao } = cena.animacao;
+  const { bloco, codigo: _, ...animacao } = cena.animacao;
   return { ...cena, falas, animacao: { ...animacao, animada: bloco !== null, desenho: estado(bloco !== null, blocoVale(video, cena)) } };
 }
 
