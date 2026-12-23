@@ -19,6 +19,8 @@ export let atual = null;
 let pedidoAberto = 0;
 let lendo = null;
 
+/** A última versão avisada de cada vídeo, para quem está abrindo não ficar com uma velha. */
+const versoes = new Map();
 /**
  * O último aviso de cada trabalho. Uma leitura demora; se um trabalho termina no meio dela, a lista lida ainda diz
  * "fazendo", e a tela ficaria presa em "gravando". Trabalho terminado não volta a andar, então o fim sempre vale.
@@ -68,6 +70,8 @@ export async function abrir(id) {
   if (meu !== pedidoAberto) return null;
   if (falhou) return falhou.erro.mensagem;
   atual = lido;
+  // Mudou enquanto abria: o aviso chegou antes de haver vídeo aberto.
+  void alcancar(id, versoes.get(id) ?? 0);
   return null;
 }
 export function fechar() {
@@ -96,7 +100,10 @@ export function atualizar() {
 async function alcancar(id, versao) {
   for (let vez = 0; vez < 3 && atual?.id === id && atual.versao < versao; vez++) await atualizar();
 }
-ouvir('video', ({ video, versao }) => alcancar(video, versao));
+ouvir('video', ({ video, versao }) => {
+  versoes.set(video, versao);
+  void alcancar(video, versao);
+});
 /** O andamento da fila não muda o vídeo: só atualiza a lista de trabalhos. */
 ouvir('trabalho', (t) => {
   if (t.tipo === 'quadros' || t.tipo === 'imagem') return;
@@ -140,6 +147,10 @@ export function mudar(operacao, corpo = {}, { onde = [], minha = '' } = {}) {
       if (r.ok || r.erro.codigo !== 'versao_velha') break;
       const lida = atual.versao;
       await atualizar();
+      // Aprovar vale só para o que a pessoa viu: nunca é repetido sozinho sobre uma versão nova.
+      if (operacao === 'aprovar') {
+        return { ok: false, erro: { codigo: 'mudou', mensagem: 'O vídeo mudou enquanto você lia. Confira o que mudou e aprove de novo.', dados: {} } };
+      }
       const deOutros = atual.historico.mudancas.filter((m) => m.versao > lida && m.autor !== 'programa');
       // O histórico corta listas longas em 12 pontos; nesse caso, na dúvida, pergunta.
       const noMesmo = deOutros.filter((m) => m.onde.length >= 12 || m.onde.some((o) => onde.some((x) => encosta(o, x))));

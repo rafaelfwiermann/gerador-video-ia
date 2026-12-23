@@ -11,6 +11,7 @@ const SEGUNDO = "Number(document.querySelector('.corre').value)";
 
 test('do zero: abre um exemplo, toca, pausa e volta para a lista', async (t) => {
   const { pagina, erros, gerar, guarda } = await abrirTela(t);
+  await clicar(pagina, 'Meus vídeos');
   await ate(pagina, "document.querySelector('.vazio h2')?.textContent === 'Você ainda não tem vídeos'", 'lista vazia');
   await clicar(pagina, 'De onde vem a chuva', '.vazio');
   await ate(pagina, PREVIA, 'a prévia abrir');
@@ -58,6 +59,7 @@ test('o que a IA muda aparece na hora, sem parar o vídeo nem perder o ponto', a
 
 test('lista: procura, muda o nome, manda para a lixeira e mostra o vídeo que não abriu', async (t) => {
   const { pagina, erros, ia, guarda } = await abrirTela(t);
+  await clicar(pagina, 'Meus vídeos');
   await ia('criar_video', { titulo: 'Rios que voam', tipo: 'imagens_reais' });
   const { video } = (await ia('criar_video', { titulo: 'O café <b>não</b> dá energia', tipo: 'imagens_reais' })).dados as { video: string };
   const { video: ruim } = (await ia('criar_video', { titulo: 'Estragado', tipo: 'imagens_reais' })).dados as { video: string };
@@ -94,6 +96,7 @@ test('lista: procura, muda o nome, manda para a lixeira e mostra o vídeo que n�
 
 test('lista: um aviso que chega com o menu aberto não joga fora o nome que a pessoa digita', async (t) => {
   const { pagina, ia, guarda } = await abrirTela(t);
+  await clicar(pagina, 'Meus vídeos');
   const { video } = (await ia('criar_video', { titulo: 'Um', tipo: 'imagens_reais' })).dados as { video: string };
   await ate(pagina, "document.querySelector('.fita h2')?.textContent === 'Um'", 'o vídeo aparecer');
   await clicar(pagina, 'Mais ações para Um');
