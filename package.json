@@ -10,6 +10,7 @@
     "ligar": "node programa/servidor/ligar.ts",
     "desligar": "node programa/servidor/ligar.ts --desligar",
     "navegador": "node programa/instalar-navegador.ts",
+    "motor3d": "node programa/instalar-motor3d.ts",
     "mcp": "node programa/mcp/iniciar.ts",
     "conferir": "node scripts/conferir.mjs",
     "lint": "oxlint --deny-warnings",

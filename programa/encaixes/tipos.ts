@@ -100,7 +100,7 @@ export interface PedidoDeAnimacao {
   cenario: string;
   /** Código da cena para o motor, se houver. É código: rode isolado, sem rede e só com ctx.pasta. */
   codigo: string | null;
-  personagens: Pick<Personagem, 'id' | 'aparencia' | 'roupa' | 'cor' | 'jeito'>[];
+  personagens: Pick<Personagem, 'id' | 'papel' | 'aparencia' | 'roupa' | 'cor' | 'jeito'>[];
   falas: { id: string; personagem: string; texto: string; inicio: number; fim: number; palavras: Palavra[] }[];
   acoes: (Omit<CenaAnimada['animacao']['acoes'][number], 'entra' | 'sai'> & { entra: number; sai: number | null })[];
   camera: (Omit<CenaAnimada['animacao']['camera'][number], 'entra'> & { entra: number })[];

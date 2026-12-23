@@ -20,7 +20,7 @@ export function pedidoDeAnimacao(video: Video, cena: CenaAnimada): PedidoDeAnima
     codigo: cena.animacao.codigo,
     personagens: video.personagens
       .filter((p) => usados.has(p.id))
-      .map(({ id, aparencia, roupa, cor, jeito }) => ({ id, aparencia, roupa, cor, jeito })),
+      .map(({ id, papel, aparencia, roupa, cor, jeito }) => ({ id, papel, aparencia, roupa, cor, jeito })),
     falas: noTempo.falas.map(({ id, personagem, texto, inicio, fim, palavras }) => ({
       id,
       personagem,
