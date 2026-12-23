@@ -6,8 +6,19 @@ import { motorInstalado, PASTA_DO_PYTHON, pythonDoMotor } from './encaixes/motor
 const PECAS = fileURLToPath(new URL('../motor3d/requirements.txt', import.meta.url));
 const rodar = (programa: string, args: string[]) => spawnSync(programa, args, { stdio: 'inherit', windowsHide: true }).status === 0;
 
-/** As versões das peças foram testadas no Python 3.12. */
-const criar = () => (process.platform === 'win32' ? rodar('py', ['-3.12', '-m', 'venv', PASTA_DO_PYTHON]) : rodar('python3', ['-m', 'venv', PASTA_DO_PYTHON]));
+/** Pergunta a um programa onde está o Python 3.12. Quem não existe ou não acha fica calado. */
+const perguntar = (programa: string, args: string[]) => spawnSync(programa, args, { encoding: 'utf8', windowsHide: true }).stdout?.trim() ?? '';
+
+/** As versões das peças foram testadas no Python 3.12. Nada é instalado fora do projeto: só se usa o que já existe. */
+function criar(): boolean {
+  const mostrar = 'import sys; print(sys.executable if sys.version_info[:2] == (3, 12) else "")';
+  const achado =
+    perguntar('py', ['-3.12', '-c', mostrar]) ||
+    perguntar('uv', ['python', 'find', '3.12', '--no-python-downloads', '--no-project', '--system']) ||
+    perguntar('python3.12', ['-c', mostrar]) ||
+    perguntar('python', ['-c', mostrar]);
+  return achado !== '' && rodar(achado, ['-m', 'venv', PASTA_DO_PYTHON]);
+}
 
 if (!motorInstalado()) {
   console.log('Instalando o motor 3D dentro do projeto (cerca de 450 MB, uma vez só)...');
