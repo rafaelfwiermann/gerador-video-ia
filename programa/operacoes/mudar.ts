@@ -320,6 +320,7 @@ export const operacoesDeMudanca = [
         .strictObject({
           titulo: z.string().max(200),
           passagem: z.enum(['corte', 'escurece', 'desliza']),
+          ar: CenaDeImagens.shape.ar.unwrap(),
           respiroAntes: z.number().min(0).max(60),
           respiroDepois: z.number().min(0).max(60),
           duracaoMinima: z.number().min(0).max(600),

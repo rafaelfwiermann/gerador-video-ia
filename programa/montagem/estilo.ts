@@ -54,6 +54,8 @@ html, body { margin: 0; overflow: hidden; background: #000; }
 .comparar > div { display: grid; gap: 4.5cqmin; font-size: calc(var(--tam) * 5.8cqmin); } .barra { display: grid; grid-template-columns: 1fr auto; gap: 1.4cqmin 3cqmin; align-items: baseline; } .trilho { grid-column: 1/-1; grid-row: 2; height: 7cqmin; background: rgb(255 255 255 / .2); } .trilho i { display: block; height: 100%; background: #f4efe0; transform-origin: left; } .barra:nth-child(2n) i { background: var(--tema-c); } .val { font-size: .85em; text-align: right; }
 .com-fundo > div > span { background: rgb(14 20 19 / .82); box-decoration-break: clone; -webkit-box-decoration-break: clone; padding: .06em .22em; }
 .falta { display: grid; place-content: center; gap: 3cqmin; padding: 8cqmin; background: #24313a; font: 500 4.6cqmin/1.3 Archivo; } .falta b { font-size: 1.3em; } .falta ol { margin: 0; padding-left: 1.2em; }
+.ar { position: absolute; inset: 0; overflow: hidden; pointer-events: none; } .ar i { position: absolute; }
+.inteira { white-space: nowrap; } .contagem { position: relative; display: inline-block; } .valor { position: absolute; inset: 0; }
 .antigo { position: absolute; top: 3cqmin; right: 3cqmin; padding: 1cqmin 2cqmin; background: #17201d; color: #ffe08a; font: 600 3.4cqmin/1.2 Archivo; }
 
 .st-documentario .foto::after { content: ""; position: absolute; inset: 0; background: linear-gradient(0deg, rgb(8 12 12 / .82), rgb(8 12 12 / .12) 58%, rgb(8 12 12 / .3)); }
@@ -70,5 +72,6 @@ html, body { margin: 0; overflow: hidden; background: #000; }
 
 @keyframes sobe { from { opacity: 0; transform: translateY(26%); } } @keyframes aparece { from { opacity: 0; } } @keyframes cresce { from { opacity: 0; transform: scale(.7); } } @keyframes some { to { opacity: 0; } } @keyframes estica { from { transform: scaleX(0); } } @keyframes desliza { from { transform: translateX(100%); } }
 @keyframes aproxima { from { transform: scale(1.05); } to { transform: scale(1.14); } } @keyframes afasta { from { transform: scale(1.14); } to { transform: scale(1.05); } } @keyframes direita { from { transform: translateX(2.5%) scale(1.1); } to { transform: translateX(-2.5%) scale(1.1); } } @keyframes esquerda { from { transform: translateX(-2.5%) scale(1.1); } to { transform: translateX(2.5%) scale(1.1); } }
+@keyframes passa { to { transform: translate(var(--ax), var(--ay)); } }
 @keyframes dita { 0%, 100% { color: #fff; } 1%, 99% { color: #ffd95e; } }
 `;
