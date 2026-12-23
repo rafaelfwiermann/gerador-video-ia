@@ -16,6 +16,7 @@ const abrirVideo = (v) => (location.hash = v.fazendo || !v.cenas ? `#/andamento/
 
 function situacao(v, fazendo) {
   if (fazendo) return ['s-fazendo', 'Sendo feito'];
+  if (v.mp4) return v.mp4 === 'pronto' ? ['s-pronto', 'MP4 pronto'] : ['s-fazendo', 'Gerando o MP4'];
   if (!v.cenas) return ['s-editando', 'Sem roteiro ainda'];
   if (v.aprovado.video) return ['s-pronto', 'Aprovado'];
   return ['s-editando', 'Em edição'];
@@ -71,7 +72,10 @@ export async function telaMeus(lugar) {
     if (!viva) return;
     videos.forEach((v, i) => {
       const t = andando[i].ok ? andando[i].dados.trabalhos : [];
-      v.fazendo = t.some((x) => x.tipo !== 'quadros' && (x.estado === 'esperando' || x.estado === 'fazendo'));
+      const vivo = (x) => x.estado === 'esperando' || x.estado === 'fazendo';
+      v.fazendo = t.some((x) => !['quadros', 'mp4'].includes(x.tipo) && vivo(x));
+      const mp4 = t.findLast((x) => x.tipo === 'mp4');
+      v.mp4 = mp4 && vivo(mp4) ? 'fazendo' : mp4?.estado === 'pronto' && v.aprovado.video ? 'pronto' : null;
     });
     desenharQuandoDer();
   }

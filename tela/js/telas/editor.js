@@ -5,6 +5,7 @@ import { abrir, aoConflitar, aoMudar, atual, fechar } from '../aberto.js';
 import { decidirConflito, desfazer, mudarNome, refazer } from '../editor/acoes.js';
 import { avisoDeTrabalho } from '../editor/abas/fala.js';
 import { campoDeTexto, conferirCampos } from '../editor/campos.js';
+import { alerta, anotarVisto, verificar } from '../editor/conferir.js';
 import { aoSinal, cenaEm, cenaNoTempo, cenaPorId, ed, falaEscolhida, instanteBom, pecaEscolhida, selecionar, somEscolhido } from '../editor/estado.js';
 import { abrirHistorico } from '../editor/historico.js';
 import { somarDaIa } from '../editor/ia-mudou.js';
@@ -51,7 +52,7 @@ function mexerNaAltura(divisor, quadro, base) {
   });
 }
 
-function montarTopo() {
+function montarTopo(aoConferir) {
   const nome = campoDeTexto({ nome: 'Nome do vídeo', ler: () => atual?.dados.titulo ?? null, salvar: async (t) => (await mudarNome(t)).ok });
   nome.className = 'nome-video';
   nome.maxLength = 200;
@@ -64,9 +65,13 @@ function montarTopo() {
   const hist = botao('bt-ico', ico('historico'), () => abrirHistorico(hist), 'O que mudou');
   hist.setAttribute('aria-haspopup', 'dialog');
   par.append(des, ref, hist);
-  topo('editor', { meio: [el('span', 'fio'), nome, salvo], fim: [par] });
+  const conferir = botao('bt bt-1', '', aoConferir);
+  topo('editor', { meio: [el('span', 'fio'), nome, salvo], fim: [par, conferir] });
   return {
     pintar() {
+      conferir.innerHTML = ed.conferindo ? `${ico('volta', 18)}Voltar a editar` : 'Conferir e gerar MP4';
+      conferir.className = ed.conferindo ? 'bt' : 'bt bt-1';
+      conferir.disabled = !ed.conferindo && !atual.cenas.length;
       document.title = `${atual.dados.titulo} · Carretel`;
       if (document.activeElement !== nome) nome.value = atual.dados.titulo;
       des.disabled = atual.historico.botoes.desfazer === null;
@@ -97,8 +102,8 @@ export async function telaEditor(lugar, id) {
     <div class="ed-base" id="base"></div></section>
     <aside class="lado" id="lado"></aside></div>`;
   const [visor, caixa, base, lado] = ['#visor', '#caixa', '#base', '#lado'].map((s) => $(s, lugar));
-  Object.assign(ed, { sel: null, sub: null, daIa: null, aba: 'cena', previa: new Previa(caixa) });
-  const barraDeCima = montarTopo();
+  Object.assign(ed, { sel: null, sub: null, daIa: null, aba: 'cena', conferindo: false, previa: new Previa(caixa) });
+  const barraDeCima = montarTopo(() => conferencia(!ed.conferindo));
   const quadro = $('.ed', lugar);
   /** Embaixo da prévia: a tira simples ou a linha do tempo completa. */
   const embaixo = () => {
@@ -125,7 +130,29 @@ export async function telaEditor(lugar, id) {
   mexerNaAltura($('#divisor', lugar), quadro, base);
   const naImagem = imagem(visor, caixa);
   const refazendo = refaz(visor);
+  const pintarAlerta = alerta(visor);
   ligarPainel(lado);
+
+  /** A mesma tela, com o painel do lado virando a conferência. */
+  function conferencia(sim) {
+    if (sim === ed.conferindo) return;
+    const aqui = cenaEm(ed.previa.tempo)?.cena;
+    ed.conferindo = sim;
+    ed.previa.parar();
+    if (sim && ed.completa) alternarLinha();
+    quadro.classList.toggle('conferindo', sim);
+    barraDeCima.pintar();
+    pintarAlerta();
+    selecionar(null);
+    if (sim) ed.previa.ir(0);
+    else if (aqui) ed.previa.ir(instanteBom(aqui));
+  }
+  let espera = 0;
+  /** Conferir lê todos os arquivos do vídeo: várias mudanças seguidas viram uma leitura só. */
+  const verificarDepois = () => {
+    clearTimeout(espera);
+    espera = setTimeout(verificar, ed.conferindo ? 100 : 700);
+  };
   aoConflitar(decidirConflito);
 
   const olho = new ResizeObserver(() => {
@@ -137,6 +164,7 @@ export async function telaEditor(lugar, id) {
   let cenaVista = null;
   ed.previa.addEventListener('tempo', ({ detail }) => {
     pintarBarra();
+    anotarVisto(detail);
     if (ed.completa) agulha(detail.tocando);
     else marcarVista(base);
     caixa.classList.toggle('tocando', detail.tocando);
@@ -146,7 +174,7 @@ export async function telaEditor(lugar, id) {
     cenaVista = aqui;
     // Passou para outra cena: o que estava escolhido ficou para trás, e o painel acompanha a agulha.
     if (ed.sel && ed.sel.cena !== aqui && !campoEmUso(lado)) selecionar(null);
-    else if (!ed.sel && ed.aba === 'cena') painel(lado);
+    else if (!ed.sel && ed.aba === 'cena' && !ed.conferindo) painel(lado);
   });
   ed.previa.addEventListener('trocou', () => naImagem.atualizar());
 
@@ -174,6 +202,11 @@ export async function telaEditor(lugar, id) {
       painel(lado);
     }),
     aoSinal('painel', () => painel(lado)),
+    aoSinal('editar', () => conferencia(false)),
+    aoSinal('verificou', () => {
+      pintarAlerta();
+      if (ed.conferindo) painel(lado);
+    }),
     aoMudar('salvando', barraDeCima.salvando),
     aoMudar('trabalho', (t) => {
       const no = $(`[data-trabalho="${CSS.escape(t.id)}"]`, lado);
@@ -181,6 +214,7 @@ export async function telaEditor(lugar, id) {
       if (novo) no.replaceWith(novo);
       else painel(lado);
       void refazendo.atualizar();
+      if (!['esperando', 'fazendo'].includes(t.estado)) verificarDepois();
       if (t.estado === 'falhou') recado(`Não deu certo: ${t.erro}`, null, null, 9000);
     }),
     aoMudar('mudou', ({ antes, agora, novas }) => {
@@ -194,6 +228,7 @@ export async function telaEditor(lugar, id) {
       pintarAlternar();
       embaixo();
       refazendo.mudou(novas);
+      verificarDepois();
       conferirCampos();
       painel(lado);
       void mostrar({ guardarAntiga: daIa.length > 0 }).then(() => daIa.length && ed.previa && painel(lado));
@@ -218,6 +253,8 @@ export async function telaEditor(lugar, id) {
       e.preventDefault();
       void fazer();
     };
+    // Conferindo, só tocar e desfazer: um toque sem querer não pode mudar o que se está aprovando.
+    if (ed.conferindo && !e.ctrlKey && !e.metaKey && !['home', 'end', ' '].includes(k)) return;
     if (e.ctrlKey || e.metaKey) {
       if (k === 'z') feito(e.shiftKey ? refazer : desfazer);
       if (k === 'y') feito(refazer);
@@ -249,6 +286,7 @@ export async function telaEditor(lugar, id) {
   pintarAlternar();
   embaixo();
   void refazendo.atualizar();
+  void verificar();
   encaixar(caixa, visor, atual.dados.formato);
   pintarBarra();
   painel(lado);
@@ -260,6 +298,7 @@ export async function telaEditor(lugar, id) {
   return () => {
     document.removeEventListener('keydown', tecla);
     olho.disconnect();
+    clearTimeout(espera);
     largar.forEach((f) => f());
     aoConflitar(async () => false);
     pararSom();

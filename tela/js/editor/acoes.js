@@ -342,6 +342,19 @@ export async function fazerOQueFalta() {
   return r.ok;
 }
 
+/* ---------- avisos ---------- */
+
+/** O conserto de um clique que o aviso oferece. "todos" arruma o que impede o MP4 e tem conserto. */
+export async function consertarAviso(aviso) {
+  const r = await fazer('consertar_aviso', { aviso });
+  if (!r.ok) return;
+  if (r.dados.trabalho) recado('Fazendo agora. O aviso some quando terminar.');
+  else comDesfazer(aviso === 'todos' ? 'Tudo arrumado.' : 'Arrumado.');
+}
+export async function aceitarAvisos(ids) {
+  for (const aviso of ids) if (!(await fazer('aceitar_aviso', { aviso })).ok) return;
+}
+
 /* ---------- fotos ---------- */
 
 async function porNaCena(idDaCena, idDaPeca, midia) {

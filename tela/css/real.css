@@ -45,3 +45,10 @@
 .salvo { min-width: 66px; }
 .area.on:not(.fundo):hover { outline: none; } .antes .areas { visibility: hidden; } .visor:has(.antes) #barra-el { visibility: hidden; }
 .editor-na-imagem { text-wrap: balance; }
+
+/* Conferir: só se olha e escuta, não se mexe na imagem */
+.conferindo .areas, .conferindo #barra-el, .conferindo .divisor { display: none; }
+.lado:has(> .conf-rola) { display: flex; flex-direction: column; min-height: 0; }
+.c-medir { display: grid; gap: 8px; justify-items: start; } .c-medir .c-aviso { width: 100%; }
+.credito > i { display: grid; place-items: center; width: 56px; height: 38px; background: var(--visor); color: var(--tx2); }
+.conf-fim a.bt { text-decoration: none; }
