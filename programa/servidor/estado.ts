@@ -1,9 +1,12 @@
 /** Como os outros programas deste computador acham o servidor ligado. */
 import { rm } from 'node:fs/promises';
-import { join } from 'node:path';
+import { createServer } from 'node:net';
+import { join, resolve } from 'node:path';
+import { setTimeout as esperar } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import * as z from 'zod';
 import { gravarInteiro, lerJson } from '../guarda/arquivos.ts';
+import { impressao } from '../modelo/impressao.ts';
 
 export const RAIZ_DO_PROGRAMA = fileURLToPath(new URL('../../', import.meta.url));
 
@@ -32,6 +35,32 @@ export const pedirComoIa = (ligado: Ligado, caminho: string, corpo: unknown, sin
     body: JSON.stringify(corpo ?? {}),
     signal: sinal ?? null,
   });
+
+/**
+ * Garante um servidor só por pasta: dois ao mesmo tempo quebrariam a regra das versões.
+ * A trava é do sistema (um canal com nome) e se solta sozinha se o programa cair. Devolve false se já há dono.
+ */
+export async function travarPasta(pasta: string): Promise<boolean> {
+  const nome = `gerador-video-${impressao(resolve(pasta).toLowerCase()).slice(0, 24)}`;
+  const canal = process.platform === 'win32' ? `\\\\.\\pipe\\${nome}` : `\0${nome}`;
+  const trava = createServer((c) => c.destroy());
+  return new Promise((pronto, falhou) => {
+    trava.once('error', (erro: NodeJS.ErrnoException) => (erro.code === 'EADDRINUSE' ? pronto(false) : falhou(erro)));
+    trava.listen(canal, () => {
+      trava.unref();
+      pronto(true);
+    });
+  });
+}
+
+/** Espera o servidor de quem tem a trava começar a responder. */
+export async function esperarLigado(pasta: string, segundos = 15): Promise<Ligado | null> {
+  for (const fim = Date.now() + segundos * 1000; Date.now() < fim; await esperar(150)) {
+    const ligado = await acharLigado(pasta);
+    if (ligado) return ligado;
+  }
+  return null;
+}
 
 /** O servidor ligado nesta pasta, se ele responder. */
 export async function acharLigado(pasta: string): Promise<Ligado | null> {

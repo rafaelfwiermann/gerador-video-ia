@@ -28,6 +28,8 @@ export interface MudancaNaLista {
   autor: Autor;
   descricao: string;
   desfeita: boolean;
+  /** Se é um "desfazer", de qual mudança. Serve para a tela separar desfazer de refazer. */
+  desfez: number | null;
   daParaDesfazer: boolean;
   onde: string[];
 }
@@ -141,6 +143,7 @@ export class Guarda {
         autor: m.autor,
         descricao: m.descricao,
         desfeita: desfeitas.has(m.versao),
+        desfez: m.desfez,
         daParaDesfazer: m.passos.length > 0 && !desfeitas.has(m.versao) && !soProducao(m.passos),
         onde: [...new Set(m.passos.map((p) => nomeDoLugar(p.tipo === 'valor' || p.tipo === 'ordem' ? p.caminho : [...p.caminho, p.id])))].slice(0, 12),
       }))

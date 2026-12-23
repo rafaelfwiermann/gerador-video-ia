@@ -17,7 +17,7 @@ async function ligar(t: TestContext) {
   const p = await programaDeTeste(t);
   const abertos: string[] = [];
   const tela = join(p.guarda.raiz, '_sem_tela');
-  const s = await ligarServidor(p, { porta: 0, tela, abrirTela: (link) => abertos.push(link) });
+  const s = await ligarServidor(p, { porta: 0, tela, abrirTela: (link) => abertos.push(link), desligar: () => {} });
   t.after(() => s.fechar());
   // fetch não deixa mentir o endereço (Host); http.request deixa.
   const pedir = (metodo: string, caminho: string, headers: Record<string, string> = {}, corpo?: string | Buffer) =>

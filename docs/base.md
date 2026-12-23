@@ -1,0 +1,102 @@
+# A base do programa
+
+Para quem vai fazer a tela ou ligar uma peça real. A tela e a IA usam **as mesmas operações**, no mesmo servidor.
+
+## Ligar
+
+| Para | Faça |
+|---|---|
+| Usar | dois cliques em `LIGAR.bat` (abre a tela no Google Chrome); `DESLIGAR.bat` desliga |
+| Desenvolver | `npm ci`, depois `npm run ligar -- --sem-tela` |
+| Conferir tudo | `npm run conferir` |
+| Dar o MCP ao Claude Code | `claude mcp add gerador-video -- node CAMINHO/programa/mcp/iniciar.ts` |
+
+Os vídeos ficam em `videos/`, fora do Git. A variável `GERADOR_PASTA` troca o lugar; use uma pasta temporária nos testes. Precisa de Node 24.12+, Google Chrome e FFmpeg.
+
+## As regras que sustentam o resto
+
+1. **Um arquivo é a verdade:** `videos/<id>/video.json`. O HTML do HyperFrames é gerado dele a cada uso e nunca é editado, então remontar não apaga ajuste.
+2. **Ninguém digita segundos.** Tudo entra no começo ou no fim da cena, ou preso a uma palavra: `{"em":"palavra","fala":"f1","palavra":"sino","vez":1}`. Os instantes saem da voz (`programa/modelo/tempo.ts`).
+3. **Toda mudança leva `versaoLida`.** Se alguém mudou antes, ela é recusada (`versao_velha`) com a lista do que mudou.
+4. **Desfazer tira só uma mudança.** Se alguém mexeu no mesmo ponto depois, nada é desfeito e vem `conflito`. Mostre à pessoa e, se ela quiser, repita com `emConflito: "manter_posteriores"`. Desfazer um "desfazer" refaz.
+5. **Só a pessoa aprova.** A aprovação vale para aquele conteúdo; qualquer mudança a derruba. Sem ela não há MP4.
+6. **Toda resposta traz `proximo`:** o passo seguinte, em português, pronto para mostrar.
+
+## Como a tela conversa com o servidor
+
+Ponha os arquivos da tela em `tela/` (com `index.html`); o servidor os entrega em `/`. Ela entra por um link de uso único e vale como "pessoa".
+
+| Pedido | Para quê |
+|---|---|
+| `GET /api` | lista das operações, com a descrição e os campos de cada uma, e o endereço da prévia |
+| `POST /api/<operação>` | faz uma operação; o corpo é JSON |
+| `GET /eventos` | avisos na hora (EventSource): `video` quando algo muda, `trabalho` quando a fila anda |
+| `POST /arquivos?video=ID&nome=foto.jpg` | envia um arquivo (`application/octet-stream`); depois use `adicionar_midia` |
+| `GET /exportados/ID/arquivo.mp4` | o MP4 pronto |
+
+```js
+async function pedir(operacao, corpo) {
+  const r = await fetch(`/api/${operacao}`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(corpo),
+  });
+  return r.json(); // { ok, dados, proximo, imagens? } ou { ok: false, erro: { codigo, mensagem, dados }, proximo }
+}
+```
+
+Quando chegar um aviso `video` com versão maior que a sua, leia o vídeo de novo: pode ter sido a IA ou o fim de uma gravação.
+
+### Prévia tocando
+
+```html
+<script src="/motor/player.js"></script>
+<hyperframes-player src="{previa}{video}/index.html"></hyperframes-player>
+```
+
+`{previa}` vem de `GET /api`. O player tem `play()`, `pause()`, `seek(segundos)`, `currentTime`, `duration` e o evento `ready`. Depois de uma mudança, troque o `src` (por exemplo, com `?v=12`) e volte ao mesmo ponto. A página roda presa, sem acesso à tela: para saber onde está cada peça, use `linha_do_tempo`; para clicar em um texto da imagem, desenhe a área por cima.
+
+## Do protótipo para as operações
+
+| Na tela | Operação |
+|---|---|
+| Criar | `opcoes`, `criar_video`, `salvar_roteiro`, `gerar` (`vozes`) |
+| Meus vídeos | `listar_videos`, `apagar_video` (vai para a lixeira) |
+| Trocar a fala | `alterar_cena` com `ajustes: [{"id":"f1","texto":"..."}]`, depois `gerar` (`vozes`) |
+| Mudar texto, tamanho, cor ou lugar | `alterar_cena` com `ajustes` |
+| Prender à palavra, com as palavras na linha do tempo | `linha_do_tempo`, `prender` |
+| Dividir, duplicar, apagar, mudar a ordem | `dividir_cena`, `duplicar_cena`, `apagar_cena`, `mover_cena` |
+| Trocar foto | `buscar_imagens`, `usar_imagem`, `alterar_cena` |
+| Sons, visual, legenda | `alterar_cena` (sons da cena), `ajustar_video` (volumes, música, estilo, legenda) |
+| Pontos para arrumar | `verificar` (na hora) e `conferir_imagem` (mede a imagem, alguns segundos) |
+| Desfazer e histórico | `historico`, `desfazer` |
+| Conferir e gerar MP4 | `aprovar` (`voz` ou `video`), `gerar` (`mp4`), `acompanhar_geracao`, `cancelar_geracao` |
+| Mexer numa história animada | `alterar_cena` com `acoes`, `camera`, `cenario`; depois `gerar` (`animacoes`) |
+
+Botões de desfazer e refazer, com a lista de `historico`: **desfazer** usa a mais nova com `daParaDesfazer` e `desfez` vazio; **refazer** usa a mais nova com `daParaDesfazer` e `desfez` preenchido.
+
+Para ter o que mostrar: `criar_exemplo` com `sino_da_padaria` ou `de_onde_vem_a_chuva`.
+
+## O que ainda é de mentira
+
+Os formatos estão em `programa/encaixes/tipos.ts`. Ligar uma peça real é escrever um objeto com aquele formato e trocar uma linha em `programa/encaixes/index.ts`.
+
+| Peça | Hoje | A real recebe e devolve |
+|---|---|---|
+| Voz | apitos | texto, jeito, voz e velocidade; devolve um WAV |
+| Instante das palavras | conta de letras | o WAV e as palavras; devolve início e fim de cada uma, na mesma ordem |
+| Imagens | desenhos feitos em código | o texto da busca; devolve achados com licença e baixa o escolhido |
+| Motor 3D | quadrados coloridos | a cena, com falas, ações e câmera já em segundos; devolve um bloco de vídeo sem voz, música ou legenda |
+| MP4 final | desligado | a pasta montada; devolve o MP4 |
+
+Voz ou animação feita por peça de mentira impede a aprovação do vídeo. O campo `codigo` da cena animada é programa: a peça real precisa rodá-lo isolado, sem internet e só na pasta do trabalho.
+
+## Do protótipo, ainda falta na montagem
+
+- a figura falante com boca que mexe, os efeitos "no ar" (vento, chuva, poeira, bolhas) e as entradas "digita" e "conta";
+- aparar o áudio de uma fala e baixar a música sozinha durante a voz;
+- pedir à IA dentro da tela: hoje a conversa é pelo Claude, com o MCP.
+
+## Segurança
+
+O servidor atende só este computador e recusa outros sites. Cena em HTML aceita só desenho, sem script nem internet. Nada é lido fora da pasta do vídeo. A trava da aprovação vale para as ferramentas do programa; uma IA com acesso livre aos arquivos do computador poderia mexer na pasta por fora.

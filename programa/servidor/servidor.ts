@@ -137,6 +137,7 @@ export interface OpcoesDoServidor {
   tela: string;
   /** O que fazer quando pedem para abrir a tela. */
   abrirTela: (link: string) => void;
+  desligar: () => void;
 }
 
 export async function ligarServidor(programa: Programa, opcoes: OpcoesDoServidor): Promise<Servidor> {
@@ -272,6 +273,12 @@ export async function ligarServidor(programa: Programa, opcoes: OpcoesDoServidor
     }
     if (rota === 'POST /saude') {
       responderJson(res, 200, { ok: true, quem: exigir(req) });
+      return;
+    }
+    if (rota === 'POST /desligar') {
+      exigir(req);
+      responderJson(res, 200, { ok: true });
+      opcoes.desligar();
       return;
     }
     if (rota === 'POST /abrir-tela') {
