@@ -301,6 +301,48 @@ export async function enviarSom(arquivo) {
   return (await enviarArquivo(arquivo, id, MINHA, { duracao })) ? id : null;
 }
 
+/* ---------- história animada ---------- */
+
+export async function novaAcao(cena, personagem) {
+  const id = novoId('acao');
+  const r = await fazer('alterar_cena', { cena: cena.id, acoes: [{ id, personagem, acao: 'olha em volta' }] });
+  return r.ok ? id : null;
+}
+export async function novaTomada(cena) {
+  const id = novoId('camera');
+  // A câmera nova entra onde está a agulha; no começo da cena, ficaria por cima da que já existe.
+  const ponto = pontoMaisPerto(cenaNoTempo(cena.id), ed.previa.tempo);
+  const r = await fazer('alterar_cena', { cena: cena.id, camera: [{ id, plano: 'medio', movimento: 'parada', entra: ponto.em }] });
+  return r.ok ? id : null;
+}
+/** `cenas`: ids, ou null para todas as animadas. */
+export function mudarCenario(cenas, campos) {
+  const alvo = cenas ?? atual.cenas.filter((c) => c.animacao).map((c) => c.id);
+  const onde = alvo.flatMap((id) => Object.keys(campos).map((k) => `cenas > ${id} > animacao > ${k}`));
+  return fazer('mudar_cenario', { ...(cenas ? { cenas } : {}), ...campos }, { onde });
+}
+export function mudarPersonagem(personagem, campos, minha = '') {
+  return fazer('mudar_personagem', { personagem, ...campos }, { onde: Object.keys(campos).map((k) => `personagens > ${personagem} > ${k}`), minha });
+}
+export async function novoPersonagem(voz) {
+  const id = novoId('pessoa');
+  const r = await fazer('ajustar_video', { personagens: [{ id, nome: 'Personagem novo', papel: 'personagem', voz: { id: voz } }] });
+  return r.ok ? id : null;
+}
+export async function tirarPersonagem(p) {
+  const usa = atual.cenas.some((c) => c.falas.some((f) => f.personagem === p.id) || c.animacao?.acoes.some((a) => a.personagem === p.id));
+  if (usa) return void recado(`${p.nome} ainda fala ou faz algo em alguma cena. Tire isso primeiro.`, null, null, 6000);
+  const r = await fazer('ajustar_video', { tirarPersonagens: [p.id] });
+  if (r.ok) comDesfazer(`${p.nome} saiu do elenco.`);
+}
+
+/** Faz tudo o que falta: vozes, fotos e desenhos. O que já está pronto não é refeito. */
+export async function fazerOQueFalta() {
+  const r = await pedir('produzir', { video: atual.id });
+  if (!r.ok) recado(r.erro.mensagem);
+  return r.ok;
+}
+
 /* ---------- fotos ---------- */
 
 async function porNaCena(idDaCena, idDaPeca, midia) {

@@ -4,6 +4,7 @@ import { atual } from '../../aberto.js';
 import { ESTILOS } from '../../descrever.js';
 import { mudarFormato, mudarLegenda, mudarVisual } from '../acoes.js';
 import { bloco, cores, marcar, seletor } from '../campos.js';
+import { camposDoLugar } from './historia.js';
 
 const CORES = ['#1f6f5c', '#1f6f8c', '#b5532a', '#7a4a9c', '#a3362f', '#8a6a1f', '#2f3f73'];
 /** Desenho pequeno de cada estilo: onde fica a foto e como é a letra. */
@@ -18,6 +19,11 @@ export function abaVisual() {
   const { visual, legenda } = atual.dados.ajustes;
   const temFotos = atual.cenas.some((c) => c.tipo === 'imagens_reais');
   const nos = [];
+  if (atual.cenas.some((c) => c.animacao)) {
+    const onde = bloco('Onde e quando, em todas as cenas');
+    onde.append(...camposDoLugar(null), el('p', 'dica', 'Isso refaz as cenas em segundo plano. Para mudar uma só, use a aba Cena.'));
+    nos.push(onde);
+  }
 
   if (temFotos) {
     const estilo = bloco(atual.cenas.some((c) => c.tipo === 'historia_animada') ? 'Estilo das cenas com foto' : 'Estilo do vídeo');
