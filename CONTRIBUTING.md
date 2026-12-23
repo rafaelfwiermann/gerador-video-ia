@@ -1,6 +1,6 @@
 # Como trabalhamos
 
-Cada mudança segue o mesmo caminho: **tarefa → branch → PR → verificação → decisão do dono**.
+Cada mudança segue o mesmo caminho: **tarefa → branch → PR → verificação → revisão → merge**.
 
 - **Tarefa (issue):** diz o objetivo e como provar que ficou pronto.
 - **Branch:** uma cópia separada para trabalhar sem afetar a versão principal (`main`).
@@ -36,8 +36,29 @@ Os nomes de pasta acima valem a partir da pasta principal do projeto.
 - Nunca publicar senhas, chaves, e-mail ou caminhos com nome de usuário.
 - Vídeos, áudios, modelos, caches e material de terceiros ficam fora do Git.
 - Todo PR traz a prova do teste.
-- Quem decide juntar um PR à `main` é o dono do projeto.
 - O repositório é privado e assim continua.
+
+## Quem pode juntar um PR
+
+O **piloto** (quem coordena os ajudantes) pode juntar um PR sem perguntar quando as três condições valem:
+
+1. a verificação está verde;
+2. a prova do teste está no PR;
+3. alguém que **não é o autor** revisou, e a revisão está registrada no PR.
+
+O ajudante que fez a mudança **nunca** junta o próprio PR.
+
+Continua exigindo o OK do Rafael:
+
+- gastar dinheiro;
+- tornar algo público;
+- publicar um vídeo;
+- apagar trabalho;
+- mudar uma decisão do Rafael;
+- gerar o MP4 final de um vídeo;
+- aprovar um visual novo.
+
+O merge não pode gravar e-mail pessoal na `main`: a conta do GitHub precisa estar com **Keep my email addresses private** ligado.
 
 ## Proteção da `main`
 
