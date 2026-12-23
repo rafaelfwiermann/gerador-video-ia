@@ -1,0 +1,32 @@
+CARRETEL - PROTÓTIPO DE TELA (nome provisório)
+
+COMO ABRIR
+Dê dois cliques em "Abrir no Chrome.bat".
+(O index.html também abre com dois cliques, no navegador padrão do Windows.)
+Não precisa de internet nem de instalar nada.
+
+O QUE HÁ DE NOVO: HISTÓRIA ANIMADA
+- Em Criar, escolha entre "História animada" e "Imagens reais".
+- "O sino da padaria" já está em Meus vídeos. A história e o visual dela
+  ainda esperam a sua aprovação.
+- Experimente: aba Elenco, trocar a cor do avental; aba Cena, trocar a
+  expressão; Pedir à IA: "câmera mais perto na palavra sino".
+- "Nova cena" mistura desenho e foto no mesmo vídeo.
+
+O QUE É DE MENTIRINHA
+- Os roteiros e as fotos já estavam prontos na pasta.
+- A IA entende só alguns pedidos simples.
+- A voz é a do próprio Windows; a do programa será outra.
+- Nenhum MP4 é gravado.
+- Os desenhos das histórias já estavam prontos. Cor, câmera, hora e clima
+  mudam de forma aproximada; ação, roupa e algumas expressões ficam anotadas.
+- O tempo de "refazendo a cena" é simulado a partir do nosso teste.
+- Os números de interesse dos nichos são inventados.
+
+ATALHOS NO EDITOR
+Espaço: tocar e pausar      S: dividir       Delete: apagar
+Ctrl+Z / Ctrl+Y: desfazer e refazer          L: linha do tempo
+Setas: andar no vídeo       Alt+setas: mudar a ordem da cena escolhida
+
+Para voltar ao começo: botão "Protótipo", no alto, e "Recomeçar".
+Origem e licença das fotos e letras: midia\ORIGEM.md
