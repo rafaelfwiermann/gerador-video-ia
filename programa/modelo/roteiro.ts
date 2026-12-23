@@ -19,7 +19,7 @@ const Falas = z
 const CenaDeFotos = z.strictObject({
   titulo: Curto,
   falas: Falas,
-  foto: z.string().trim().min(2).max(200).describe('o que procurar no banco de fotos: de 2 a 4 alternativas separadas por |, da específica à ampla, a última em inglês. Exemplo: Mercado Ver-o-Peso Belém | feira de peixe | fish market'),
+  foto: z.string().trim().min(2).max(200).describe('o que procurar no banco de fotos: de 2 a 4 alternativas separadas por |, da específica à ampla. Escreva em inglês, a língua dos bancos de fotos (nome próprio fica como é), e só a última em português. Exemplo: Ver-o-Peso market Belém | fish market | feira de peixe'),
   textoNaTela: z
     .strictObject({ papel: z.enum(['titulo', 'frase', 'numero', 'topico']), texto: z.string().trim().min(1).max(80), palavra: Palavra })
     .nullable()

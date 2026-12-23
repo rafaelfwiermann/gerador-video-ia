@@ -1,5 +1,5 @@
 /** O vídeo nascendo: o roteiro para ler e aprovar, e depois cada cena ficando pronta. Dá para sair; o trabalho continua. */
-import { $, FORMATOS, botao, el, esc, limitar } from '../base.js';
+import { $, FORMATOS, botao, el, esc, limitar, plural } from '../base.js';
 import { perguntar, recado } from '../avisos.js';
 import { abrir, aoConflitar, aoMudar, atual, fechar, mudar } from '../aberto.js';
 import { decidirConflito, ajustarPeca } from '../editor/acoes.js';
@@ -39,7 +39,7 @@ function situacao() {
     ...(animadas.length || (!cenas.length && dados.tipo === 'historia_animada') ? [{ nome: 'Desenhos', feito: cenas.length ? parte(desenhos, animadas.length) : 0 }] : []),
   ];
   const esperaLeitura = cenas.length > 0 && !escrevendo && !fazendo && !dados.aprovado.roteiro && gravadas === 0;
-  return { escrevendo, fazendo, ultimo, fases, pronto, esperaLeitura, falhou: !escrevendo && !fazendo && ultimo?.estado === 'falhou' ? ultimo : null };
+  return { escrevendo, fazendo, ultimo, fases, pronto, esperaLeitura, semFoto: comFoto.length - fotos, falhou: !escrevendo && !fazendo && ultimo?.estado === 'falhou' ? ultimo : null };
 }
 
 export async function telaAndamento(lugar, id) {
@@ -192,6 +192,10 @@ export async function telaAndamento(lugar, id) {
       const no = el('div', 'com-problema', `<h2>Não deu certo</h2><p>${esc(s.falhou.erro)}</p>`);
       if (!atual.cenas.length) no.append(botao('bt pq', 'Abrir Configurações', () => (location.hash = '#/configuracoes')));
       falha.append(no);
+    } else if (!andando && s.semFoto && s.ultimo?.resultado?.semFoto?.length) {
+      // As fotos não travam o resto, mas a pessoa precisa saber por que faltaram e o que fazer.
+      const porque = s.ultimo.resultado.porqueSemFoto ?? 'A busca não achou nenhuma foto gratuita que servisse.';
+      falha.append(el('div', 'com-problema', `<h2>${s.semFoto > 1 ? 'Faltam' : 'Falta'} ${plural(s.semFoto, 'foto', 'fotos')}</h2><p>${esc(porque)}</p><p>O resto está salvo. Espere alguns minutos e clique em “Fazer o que falta”, ou abra no editor para escolher as fotos.</p>`));
     }
     desenharQuadros(s);
   }

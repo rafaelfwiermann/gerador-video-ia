@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test, type TestContext } from 'node:test';
 import type { Encaixes } from '../programa/encaixes/tipos.ts';
+import { ErroDoPedido } from '../programa/erros.ts';
 import { encaixesDeTeste } from './apoio.ts';
 import { abrirTela, ate, clicar, clicarEm, digitar } from './tela-apoio.ts';
 
@@ -148,6 +149,24 @@ test('o roteiro falha: diz o motivo, e escrever de novo funciona; pedir outro le
   await ate(pagina, "document.querySelector('.and h1')?.textContent", 'continuar na tela');
   for (let i = 0; i < 100 && !estado.pedidos.some((p) => p.includes('mais engraçado')); i++) await new Promise((ok) => setTimeout(ok, 40));
   assert.ok(estado.pedidos.some((p) => p.includes('mais engraçado')), JSON.stringify(estado.pedidos));
+  assert.deepEqual(erros, []);
+});
+
+test('a busca de fotos fora do ar: a tela diz quantas faltaram, por quê e o que fazer', async (t) => {
+  t.mock.method(console, 'error', () => {});
+  const { imagens } = encaixesDeTeste();
+  let foraDoAr = true;
+  const buscar: typeof imagens.buscar = (...a) => (foraDoAr ? Promise.reject(new ErroDoPedido('falhou', 'Não deu para buscar imagens. Wikimedia Commons está ocupada agora.', '')) : imagens.buscar(...a));
+  const { pagina, erros } = await abrir(t, { imagens: { ...imagens, buscar } });
+  await clicarEm(pagina, '.tipo-v:nth-child(2)');
+  await digitar(pagina, '#tema', 'por que o céu é azul');
+  await clicar(pagina, 'Criar vídeo');
+  await clicar(pagina, 'Aprovar e gravar a voz');
+  await ate(pagina, "/^Falta(m)? \\d+ fotos?/.test(document.querySelector('#and-falha h2')?.textContent)", 'dizer que faltaram fotos');
+  assert.match(String(await pagina.evaluate("document.querySelector('#and-falha').textContent")), /Wikimedia Commons está ocupada agora.*Fazer o que falta/);
+  foraDoAr = false;
+  await clicar(pagina, 'Fazer o que falta');
+  await ate(pagina, "location.hash.startsWith('#/video/')", 'ir para o editor com as fotos');
   assert.deepEqual(erros, []);
 });
 

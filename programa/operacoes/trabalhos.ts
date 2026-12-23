@@ -258,6 +258,8 @@ export async function porFotos(ctx: Contexto, id: string, trabalho: ContextoDoTr
   const faltam = semFoto(await ctx.guarda.ler(id));
   const achadas = new Map<string, Omit<Midia, 'id'>>();
   const usadas = new Set<string>();
+  /** A primeira falha da busca, para a tela contar por que faltaram fotos. */
+  let motivo: string | null = null;
   for (const [n, cena] of faltam.entries()) {
     trabalho.sinal.throwIfAborted();
     trabalho.progresso(n / faltam.length, `Procurando a foto ${n + 1} de ${faltam.length}`);
@@ -265,6 +267,7 @@ export async function porFotos(ctx: Contexto, id: string, trabalho: ContextoDoTr
     const foto = await acharFoto(ctx, id, cena.tipo === 'imagens_reais' ? cena.busca : '', usadas, trabalho).catch((erro: unknown) => {
       trabalho.sinal.throwIfAborted();
       console.error('[fotos]', erro);
+      motivo ??= erro instanceof ErroDoPedido ? erro.message : 'A busca de fotos falhou.';
       return null;
     });
     if (foto) achadas.set(cena.id, foto);
@@ -284,7 +287,7 @@ export async function porFotos(ctx: Contexto, id: string, trabalho: ContextoDoTr
       }
     });
   }
-  return { fotos: entraram, semFoto: faltam.filter((c) => !achadas.has(c.id)).map((c) => c.id) };
+  return { fotos: entraram, semFoto: faltam.filter((c) => !achadas.has(c.id)).map((c) => c.id), porqueSemFoto: motivo };
 }
 
 /* ---------- tudo, na ordem ---------- */
