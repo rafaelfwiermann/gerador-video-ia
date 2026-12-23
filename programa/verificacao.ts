@@ -1,11 +1,11 @@
 /** Procura problemas no vídeo e diz como resolver cada um. */
+import { CONSERTOS, letraPequena, musicaAlta, type OndeEsta } from './consertos.ts';
 import type { Guarda } from './guarda/guarda.ts';
 import { caminhoSeguro } from './guarda/caminhos.ts';
 import { impressaoDoArquivo } from './guarda/midias.ts';
 import type { Video } from './modelo/esquema.ts';
-import { arquivosDoHtml } from './modelo/html-seguro.ts';
-import { gravacaoVale } from './modelo/impressao.ts';
-import { falas, semFoto } from './modelo/percorrer.ts';
+import { gravacaoVale, impressao } from './modelo/impressao.ts';
+import { falas, midiasUsadas, semFoto } from './modelo/percorrer.ts';
 import { blocoVale } from './modelo/producao.ts';
 import { linhaDoTempo } from './modelo/tempo.ts';
 
@@ -17,17 +17,23 @@ export interface Problema {
   resolver: string;
   cena?: string;
   peca?: string;
+  campo?: 'entra' | 'sai';
+  /** Igual enquanto for o mesmo aviso no mesmo lugar. */
+  id: string;
+  /** O que o conserto de um clique faz; null se precisa de uma escolha. */
+  conserto: string | null;
+  /** A pessoa viu e deixou como está. */
+  aceito: boolean;
 }
-
-/** Tamanho base de cada texto, em % do menor lado da tela. Igual ao da folha de estilo. */
-const TAMANHO_BASE = { titulo: 13, frase: 8.6, numero: 23, rotulo: 6.4, topico: 6.4, chapeu: 4.4 };
-const MENOR_LETRA = 4.1;
 
 export function problemas(video: Video): Problema[] {
   const lista: Problema[] = [];
   const linha = linhaDoTempo(video);
-  const novo = (nivel: Problema['nivel'], codigo: string, texto: string, resolver: string, onde: { cena?: string; peca?: string } = {}) =>
-    lista.push({ nivel, codigo, texto, resolver, ...onde });
+  const novo = (nivel: Problema['nivel'], codigo: string, texto: string, resolver: string, onde: OndeEsta = {}) => {
+    const id = [codigo, onde.peca ?? onde.cena ?? 'video', ...(onde.campo ? [onde.campo] : [])].join(':');
+    const aceito = nivel === 'olhar' && video.avisosAceitos.some((a) => a.aviso === id && a.marca === impressao(texto));
+    lista.push({ nivel, codigo, texto, resolver, ...onde, id, conserto: CONSERTOS[codigo]?.rotulo ?? null, aceito });
+  };
 
   if (!video.cenas.length) novo('arrumar', 'sem_cenas', 'O vídeo está vazio.', 'Use salvar_roteiro ou criar_cena.');
 
@@ -65,7 +71,7 @@ export function problemas(video: Video): Problema[] {
     for (const p of noTempo.pecas) {
       if (p.perdida) {
         const palavra = p.preso.em === 'palavra' ? p.preso.palavra : '';
-        novo('arrumar', 'palavra_sumiu', `${p.nome} estava preso à palavra "${palavra}", que saiu da fala.`, 'Use prender para escolher outra palavra.', { cena: cena.id, peca: p.id });
+        novo('arrumar', 'palavra_sumiu', `${p.nome} estava preso à palavra "${palavra}", que saiu da fala.`, 'Use prender para escolher outra palavra.', { cena: cena.id, peca: p.id, campo: p.campo });
       }
       const entra = noTempo.pecas.find((q) => q.id === p.id && q.campo === 'entra');
       if (p.campo === 'sai' && entra && p.instante <= entra.instante) {
@@ -73,19 +79,13 @@ export function problemas(video: Video): Problema[] {
       }
     }
     for (const e of cena.elementos) {
-      if (e.tipo === 'texto' && TAMANHO_BASE[e.papel] * e.tamanho < MENOR_LETRA) {
+      if (e.tipo === 'texto' && letraPequena(e)) {
         novo('arrumar', 'letra_pequena', `Letra pequena na ${nome}: "${e.texto.slice(0, 40)}".`, 'Aumente o tamanho; 1 é o normal.', { cena: cena.id, peca: e.id });
       }
     }
   });
 
-  const noHtml = new Set(video.cenas.flatMap((c) => c.elementos.flatMap((e) => (e.tipo === 'html' ? arquivosDoHtml(e.codigo) : []))));
-  const usadas = new Set([
-    ...video.midias.filter((m) => noHtml.has(m.arquivo)).map((m) => m.id),
-    ...video.cenas.flatMap((c) => [...c.elementos.flatMap((e) => ('midia' in e ? [e.midia] : [])), ...c.sons.map((s) => s.midia)]),
-    ...(video.musica.midia ? [video.musica.midia] : []),
-  ]);
-  for (const m of video.midias.filter((x) => usadas.has(x.id))) {
+  for (const m of midiasUsadas(video)) {
     if (m.licenca.uso === 'desconhecido') {
       novo('arrumar', 'sem_licenca', `"${m.nome}" está sem licença conhecida.`, 'Escreva a licença certa com corrigir_licenca, troque o arquivo ou use tirar_midia.', { peca: m.id });
     }
@@ -99,7 +99,7 @@ export function problemas(video: Video): Problema[] {
   if (falas(video).length && (calado(narracao) || narra.some(calado))) {
     novo('olhar', 'narracao_muda', 'A narração está sem som.', 'Ligue a narração em ajustar_video.');
   }
-  if (video.musica.midia && !musica.mudo && musica.volume * video.musica.volume > 0.62 * Math.max(narracao.volume, 0.05)) {
+  if (video.musica.midia && !musica.mudo && musicaAlta(video)) {
     novo('olhar', 'musica_alta', 'A música pode encobrir a voz.', 'Baixe o volume da música em ajustar_video.');
   }
   if (!video.legenda.ligada) novo('olhar', 'sem_legenda', 'A legenda está desligada.', 'Muita gente assiste sem som; ligue em ajustar_video.');
@@ -119,7 +119,7 @@ export async function arquivosTrocados(guarda: Guarda, video: Video): Promise<Pr
       const agora = await impressaoDoArquivo(caminho).catch(() => null);
       if (agora === sha256) return [];
       const texto = agora === null ? `Falta o arquivo ${arquivo}.` : `O arquivo ${arquivo} foi trocado por fora do programa.`;
-      return [{ nivel: 'arrumar', codigo: 'arquivo_trocado', texto, resolver: 'Adicione a mídia de novo ou gere outra vez.' }];
+      return [{ nivel: 'arrumar', codigo: 'arquivo_trocado', texto, resolver: 'Adicione a mídia de novo ou gere outra vez.', id: `arquivo_trocado:${arquivo}`, conserto: null, aceito: false }];
     }),
   );
   return conferidos.flat();
