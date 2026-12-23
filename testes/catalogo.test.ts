@@ -51,7 +51,7 @@ test('a ação leva o objeto, para quem e para onde', () => {
   assert.equal(acao('aponta', 'para o alto da montanha').para, 'cima');
   assert.equal(acao('olha para o João').para, null, 'ninguém aponta para si mesmo');
   assert.equal(acao('toca o sino').objeto, null);
-  assert.deepEqual(['Muito alegre!', 'com medo', 'surpreso', 'roxo'].map(expressaoDoCatalogo), ['feliz', 'medo', 'susto', null]);
+  assert.deepEqual(['Muito alegre!', 'com medo', 'surpreso', 'roxo', 'constructor'].map(expressaoDoCatalogo), ['feliz', 'medo', 'susto', null, null]);
 });
 
 test('personagens saem da descrição, e o que ela não diz é sempre igual', () => {

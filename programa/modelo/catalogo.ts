@@ -50,7 +50,7 @@ function procurar<L extends Lista>(lista: L, texto: string): Achado<Item<L> & st
 
 export const acaoDoCatalogo = (texto: string): Achado<NomeDaAcao> => procurar('acoes', texto) ?? { nome: 'conversa', certo: false };
 export const lugarDoCatalogo = (texto: string): Achado<Item<'lugares'>> | null => procurar('lugares', texto);
-export const expressaoDoCatalogo = (texto: string): Expressao | null => (texto in CATALOGO.expressoes ? (texto as Expressao) : (achar(CATALOGO.expressoes, simples(texto)) ?? null));
+export const expressaoDoCatalogo = (texto: string): Expressao | null => (Object.hasOwn(CATALOGO.expressoes, texto) ? (texto as Expressao) : (achar(CATALOGO.expressoes, simples(texto)) ?? null));
 
 type Acao = Animacao['acoes'][number];
 
