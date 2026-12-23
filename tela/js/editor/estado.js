@@ -11,6 +11,12 @@ export const ed = {
   sub: null,
   /** O painel do lado está aberto? */
   lado: true,
+  /** Linha do tempo aberta, em vez da tira de cenas */
+  completa: false,
+  /** Zoom da linha do tempo: pixels por segundo */
+  pps: 90,
+  /** Altura que a pessoa deu à linha do tempo, em pixels */
+  alturaDaLinha: null,
   /** O que a IA mudou e a pessoa ainda não fechou: { antes, versoes: [], lista, cenas } */
   daIa: null,
 };
@@ -23,10 +29,10 @@ export function aoSinal(nome, fazer) {
 }
 export const sinal = (nome) => sinais.dispatchEvent(new Event(nome));
 
-export function selecionar(sel, { aba = 'cena' } = {}) {
+export function selecionar(sel, { aba = sel ? 'cena' : null } = {}) {
   ed.sel = sel;
   ed.sub = null;
-  if (sel) {
+  if (aba) {
     ed.aba = aba;
     ed.lado = true;
   }
@@ -72,6 +78,16 @@ export function pecaEscolhida() {
   if (ed.sel?.tipo !== 'peca') return null;
   const cena = cenaPorId(ed.sel.cena);
   return cena ? (acharPeca(cena, ed.sel.id)?.peca ?? null) : null;
+}
+
+/** O som ou a fala escolhida na linha do tempo. */
+export function somEscolhido() {
+  if (ed.sel?.tipo !== 'som') return null;
+  return cenaPorId(ed.sel.cena)?.sons.find((s) => s.id === ed.sel.id) ?? null;
+}
+export function falaEscolhida() {
+  if (ed.sel?.tipo !== 'fala') return null;
+  return cenaPorId(ed.sel.cena)?.falas.find((f) => f.id === ed.sel.id) ?? null;
 }
 
 /** Um instante em que tudo da cena já apareceu, para mostrar a cena parada. */

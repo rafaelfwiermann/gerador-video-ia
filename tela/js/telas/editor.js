@@ -1,18 +1,18 @@
 /** O vídeo aberto: prévia, controles, cenas e o painel de ajustes. */
-import { $, FORMATOS, botao, el, esc } from '../base.js';
+import { $, FORMATOS, botao, el, esc, limitar } from '../base.js';
 import { recado } from '../avisos.js';
 import { abrir, aoConflitar, aoMudar, atual, fechar } from '../aberto.js';
-import { apagarCena, apagarPeca, decidirConflito, desfazer, dividirNaAgulha, mudarNome, refazer } from '../editor/acoes.js';
-import { avisoDeVozes } from '../editor/abas/fala.js';
+import { decidirConflito, desfazer, mudarNome, refazer } from '../editor/acoes.js';
+import { avisoDeTrabalho } from '../editor/abas/fala.js';
 import { campoDeTexto, conferirCampos } from '../editor/campos.js';
-import { aoSinal, cenaEm, cenaNoTempo, cenaPorId, ed, instanteBom, pecaEscolhida, selecionar } from '../editor/estado.js';
+import { aoSinal, cenaEm, cenaNoTempo, cenaPorId, ed, falaEscolhida, instanteBom, pecaEscolhida, selecionar, somEscolhido } from '../editor/estado.js';
 import { abrirHistorico } from '../editor/historico.js';
 import { somarDaIa } from '../editor/ia-mudou.js';
 import { imagem } from '../editor/imagem.js';
+import { agulha, apagarEscolhido, centrar, dividirEscolhido, linha, marcarNaLinha } from '../editor/linha.js';
 import { campoEmUso, ligarPainel, painel } from '../editor/painel.js';
 import { marcarEscolhida, marcarVista, tira } from '../editor/tira.js';
 import { transporte } from '../editor/transporte.js';
-import { nomeDaPeca } from '../descrever.js';
 import { ico } from '../icones.js';
 import { Previa } from '../previa.js';
 import { pararSom } from '../som.js';
@@ -26,6 +26,28 @@ function encaixar(caixa, area, formato, folga = 6) {
   const n = Math.floor(Math.min((area.clientWidth - folga * 2) / (largura / passo), (area.clientHeight - folga * 2) / (altura / passo)));
   caixa.style.width = `${(n * largura) / passo}px`;
   caixa.style.height = `${(n * altura) / passo}px`;
+}
+
+/** O traço entre a prévia e a linha do tempo: arrasta-se com o mouse ou com as setas. */
+function mexerNaAltura(divisor, quadro, base) {
+  const por = (altura) => {
+    ed.alturaDaLinha = limitar(altura, 170, innerHeight - 320);
+    quadro.style.setProperty('--alt-linha', `${ed.alturaDaLinha}px`);
+  };
+  if (ed.alturaDaLinha) por(ed.alturaDaLinha);
+  divisor.addEventListener('pointerdown', (e) => {
+    divisor.setPointerCapture(e.pointerId);
+    const [y, altura] = [e.clientY, base.offsetHeight];
+    const controle = new AbortController();
+    divisor.addEventListener('pointermove', (q) => por(altura + y - q.clientY), { signal: controle.signal });
+    for (const nome of ['pointerup', 'pointercancel']) divisor.addEventListener(nome, () => controle.abort(), { signal: controle.signal });
+  });
+  divisor.addEventListener('keydown', (e) => {
+    const passo = { ArrowUp: 20, ArrowDown: -20 }[e.key];
+    if (!passo) return;
+    e.preventDefault();
+    por(base.offsetHeight + passo);
+  });
 }
 
 function montarTopo() {
@@ -69,12 +91,36 @@ export async function telaEditor(lugar, id) {
 
   lugar.innerHTML = `<div class="ed"><section class="ed-meio">
     <div class="visor" id="visor"><div class="caixa-palco" id="caixa"></div></div>
-    <div class="transporte" id="tr" role="toolbar" aria-label="Tocar o vídeo"></div><div class="ed-base" id="base"></div></section>
+    <div class="transporte" id="tr" role="toolbar" aria-label="Tocar o vídeo"></div>
+    <div class="divisor" id="divisor" role="separator" aria-label="Altura da linha do tempo" aria-orientation="horizontal" tabindex="0"></div>
+    <div class="ed-base" id="base"></div></section>
     <aside class="lado" id="lado"></aside></div>`;
   const [visor, caixa, base, lado] = ['#visor', '#caixa', '#base', '#lado'].map((s) => $(s, lugar));
   Object.assign(ed, { sel: null, sub: null, daIa: null, aba: 'cena', previa: new Previa(caixa) });
   const barraDeCima = montarTopo();
-  const pintarBarra = transporte($('#tr', lugar), { cheia: visor });
+  const quadro = $('.ed', lugar);
+  /** Embaixo da prévia: a tira simples ou a linha do tempo completa. */
+  const embaixo = () => {
+    if (ed.completa) linha(base);
+    else tira(base);
+    marcarVista(base);
+  };
+  const alternar = botao('bt bt-linha', '', () => alternarLinha());
+  const pintarAlternar = () => {
+    alternar.innerHTML = `${ico(ed.completa ? 'abaixo' : 'linha', 18)}${ed.completa ? 'Só as cenas' : 'Linha do tempo'}`;
+    alternar.title = ed.completa ? 'Voltar à tira simples (L)' : 'Abrir todas as trilhas (L)';
+    alternar.setAttribute('aria-expanded', ed.completa);
+    quadro.classList.toggle('completa', ed.completa);
+    quadro.classList.toggle('com-elenco', atual.dados.personagens.some((p) => p.papel !== 'narrador'));
+  };
+  function alternarLinha() {
+    ed.completa = !ed.completa;
+    pintarAlternar();
+    embaixo();
+    if (ed.completa) centrar();
+  }
+  const pintarBarra = transporte($('#tr', lugar), { cheia: visor, extra: [alternar] });
+  mexerNaAltura($('#divisor', lugar), quadro, base);
   const naImagem = imagem(visor, caixa);
   ligarPainel(lado);
   aoConflitar(decidirConflito);
@@ -88,7 +134,8 @@ export async function telaEditor(lugar, id) {
   let cenaVista = null;
   ed.previa.addEventListener('tempo', ({ detail }) => {
     pintarBarra();
-    marcarVista(base);
+    if (ed.completa) agulha(detail.tocando);
+    else marcarVista(base);
     caixa.classList.toggle('tocando', detail.tocando);
     naImagem.atualizar();
     const aqui = cenaEm(detail.tempo)?.cena.id;
@@ -110,6 +157,7 @@ export async function telaEditor(lugar, id) {
   const largar = [
     aoSinal('sel', () => {
       marcarEscolhida(base);
+      marcarNaLinha();
       const peca = pecaEscolhida();
       if (peca?.tipo) {
         ed.previa.parar();
@@ -126,19 +174,21 @@ export async function telaEditor(lugar, id) {
     aoMudar('salvando', barraDeCima.salvando),
     aoMudar('trabalho', (t) => {
       const no = $(`[data-trabalho="${CSS.escape(t.id)}"]`, lado);
-      if (no && t.estado === 'fazendo') no.replaceWith(avisoDeVozes());
+      const novo = no && t.estado === 'fazendo' ? avisoDeTrabalho() : null;
+      if (novo) no.replaceWith(novo);
       else painel(lado);
       if (t.estado === 'falhou') recado(`Não deu certo: ${t.erro}`, null, null, 9000);
     }),
     aoMudar('mudou', ({ antes, agora, novas }) => {
       const daIa = novas.filter((m) => m.autor === 'ia');
       if (daIa.length) somarDaIa(antes, agora, daIa);
-      if (ed.sel && (!cenaPorId(ed.sel.cena) || (ed.sel.tipo === 'peca' && !pecaEscolhida()))) ed.sel = null;
+      const achar = { peca: pecaEscolhida, som: somEscolhido, fala: falaEscolhida }[ed.sel?.tipo];
+      if (ed.sel && (!cenaPorId(ed.sel.cena) || (achar && !achar()))) ed.sel = null;
       barraDeCima.pintar();
       if (antes.dados.formato !== agora.dados.formato) encaixar(caixa, visor, agora.dados.formato);
       semCenas();
-      tira(base);
-      marcarVista(base);
+      pintarAlternar();
+      embaixo();
       conferirCampos();
       painel(lado);
       void mostrar({ guardarAntiga: daIa.length > 0 }).then(() => daIa.length && ed.previa && painel(lado));
@@ -167,13 +217,12 @@ export async function telaEditor(lugar, id) {
     }
     if (e.altKey) return;
     if (k === ' ' && !target.closest('button:not(.tc, .area)')) feito(() => ed.previa.alternar());
-    else if (k === 's') feito(dividirNaAgulha);
+    else if (k === 's') feito(dividirEscolhido);
+    else if (k === 'l') feito(alternarLinha);
     else if (k === 'delete' || k === 'backspace') {
-      const peca = pecaEscolhida();
-      if (peca) feito(() => apagarPeca(ed.sel.cena, peca.id, nomeDaPeca(peca, atual.dados.midias)));
-      else if (ed.sel) feito(() => apagarCena(ed.sel.cena));
+      if (ed.sel) feito(apagarEscolhido);
     } else if (k === 'escape' && ed.sel) feito(() => selecionar(null));
-    else if (k.startsWith('arrow') && !target.closest('input, .tc')) {
+    else if (k.startsWith('arrow') && !target.closest('input, .tc, .divisor')) {
       const passo = e.shiftKey ? 2 : 0.5;
       const [dx, dy] = { arrowleft: [-1, 0], arrowright: [1, 0], arrowup: [0, -1], arrowdown: [0, 1] }[k];
       if (naImagem.empurrar(dx * passo, dy * passo)) e.preventDefault();
@@ -189,7 +238,8 @@ export async function telaEditor(lugar, id) {
 
   semCenas();
   barraDeCima.pintar();
-  tira(base);
+  pintarAlternar();
+  embaixo();
   encaixar(caixa, visor, atual.dados.formato);
   pintarBarra();
   painel(lado);

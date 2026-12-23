@@ -8,7 +8,8 @@ import { bloco, botaoOuvir, campoDeTexto } from '../campos.js';
 import { cenaNoTempo, cenaPorId, pecasDaCena, selecionar } from '../estado.js';
 import { nomeDaPeca } from '../../descrever.js';
 
-export const gravandoVozes = () => atual.trabalhos.find((t) => t.tipo === 'vozes' && ['esperando', 'fazendo'].includes(t.estado));
+const andando = (tipos) => atual.trabalhos.find((t) => tipos.includes(t.tipo) && ['esperando', 'fazendo'].includes(t.estado));
+const gravandoVozes = () => andando(['vozes', 'produzir']);
 
 /** A fala que acabou de ser trocada, para contar quem acompanhou a voz nova. */
 let recente = { id: '', quando: 0 };
@@ -82,9 +83,9 @@ export function blocoDaFala(cena, fala) {
   return no;
 }
 
-/** Aviso de gravação em andamento, no alto do painel. */
-export function avisoDeVozes() {
-  const t = gravandoVozes();
+/** O que o programa está fazendo agora neste vídeo, no alto do painel. */
+export function avisoDeTrabalho() {
+  const t = andando(['roteiro', 'vozes', 'produzir', 'animacoes', 'mp4']);
   if (!t) return null;
   const no = el('div', 'trabalho', `<span></span><div class="barra-visto"><i></i></div>`);
   $('span', no).textContent = t.texto;
