@@ -9,7 +9,7 @@ import { falas } from '../modelo/percorrer.ts';
 import { gravarInteiro, lerJson } from './arquivos.ts';
 import type { Guarda } from './guarda.ts';
 
-export type Aprovavel = 'voz' | 'video';
+export type Aprovavel = 'roteiro' | 'voz' | 'video';
 interface Aprovacao {
   oQue: Aprovavel;
   versao: number;
@@ -17,10 +17,11 @@ interface Aprovacao {
   quando: string;
 }
 
-const conteudo = (video: Video, oQue: Aprovavel): string =>
-  oQue === 'voz'
-    ? impressao(falas(video).map(({ fala }) => [fala.id, fala.texto, fala.pausaAntes, fala.gravacao?.sha256 ?? null]))
-    : impressao({ ...video, versao: 0 });
+const conteudo = (video: Video, oQue: Aprovavel): string => {
+  if (oQue === 'roteiro') return impressao(falas(video).map(({ cena, fala }) => [cena.id, fala.id, fala.personagem, fala.texto]));
+  if (oQue === 'voz') return impressao(falas(video).map(({ fala }) => [fala.id, fala.texto, fala.pausaAntes, fala.gravacao?.sha256 ?? null]));
+  return impressao({ ...video, versao: 0 });
+};
 
 const arquivo = (guarda: Guarda, video: Video) => join(guarda.pasta(video.id), 'aprovacoes.json');
 
@@ -33,15 +34,20 @@ async function lerTodas(guarda: Guarda, video: Video): Promise<Aprovacao[]> {
   return Array.isArray(lido) ? (lido as (Aprovacao | null)[]).filter((a) => a !== null) : [];
 }
 
+/** Uma de cada vez: duas aprovações no mesmo instante não podem apagar uma à outra. */
+const trocar = (guarda: Guarda, video: Video, oQue: Aprovavel, novas: Aprovacao[]): Promise<void> =>
+  guarda.naVez(video.id, async () => {
+    const outras = (await lerTodas(guarda, video)).filter((a) => a.oQue !== oQue);
+    await gravarInteiro(arquivo(guarda, video), `${JSON.stringify([...outras, ...novas], null, 2)}\n`);
+  });
+
 export async function aprovar(guarda: Guarda, video: Video, oQue: Aprovavel): Promise<void> {
   const nova = { oQue, versao: video.versao, impressao: conteudo(video, oQue), quando: new Date().toISOString() };
-  const outras = (await lerTodas(guarda, video)).filter((a) => a.oQue !== oQue);
-  await gravarInteiro(arquivo(guarda, video), `${JSON.stringify([...outras, nova], null, 2)}\n`);
+  await trocar(guarda, video, oQue, [nova]);
 }
 
 export async function retirarAprovacao(guarda: Guarda, video: Video, oQue: Aprovavel): Promise<void> {
-  const outras = (await lerTodas(guarda, video)).filter((a) => a.oQue !== oQue);
-  await gravarInteiro(arquivo(guarda, video), `${JSON.stringify(outras, null, 2)}\n`);
+  await trocar(guarda, video, oQue, []);
 }
 
 /** Quando foi aprovado, se a aprovação ainda vale para o vídeo de hoje. */
@@ -49,5 +55,5 @@ export async function aprovacoes(guarda: Guarda, video: Video): Promise<Record<A
   const todas = await lerTodas(guarda, video);
   const vale = (oQue: Aprovavel) =>
     todas.find((a) => a.oQue === oQue && a.impressao === conteudo(video, oQue))?.quando ?? null;
-  return { voz: vale('voz'), video: vale('video') };
+  return { roteiro: vale('roteiro'), voz: vale('voz'), video: vale('video') };
 }

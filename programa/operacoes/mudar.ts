@@ -322,6 +322,7 @@ export const operacoesDeMudanca = [
           respiroAntes: z.number().min(0).max(60),
           respiroDepois: z.number().min(0).max(60),
           duracaoMinima: z.number().min(0).max(600),
+          busca: CenaDeImagens.shape.busca.unwrap(),
         })
         .partial()
         .default({}),

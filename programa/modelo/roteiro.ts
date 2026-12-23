@@ -19,7 +19,7 @@ const Falas = z
 const CenaDeFotos = z.strictObject({
   titulo: Curto,
   falas: Falas,
-  foto: z.string().trim().min(2).max(120).describe('o que procurar no banco de fotos, em inglês: 2 a 4 palavras de algo que se fotografa'),
+  foto: z.string().trim().min(2).max(200).describe('o que procurar no banco de fotos: de 2 a 4 alternativas separadas por |, da específica à ampla, a última em inglês. Exemplo: Mercado Ver-o-Peso Belém | feira de peixe | fish market'),
   textoNaTela: z
     .strictObject({ papel: z.enum(['titulo', 'frase', 'numero', 'topico']), texto: z.string().trim().min(1).max(80), palavra: Palavra })
     .nullable()
@@ -58,11 +58,13 @@ export const ROTEIROS = {
 export type TipoDeRoteiro = z.infer<typeof TipoDeVideo>;
 export type Roteiro = z.infer<(typeof ROTEIROS)[TipoDeRoteiro]>;
 
-/** Ritmo medido no protótipo: pouco mais de duas palavras por segundo, já com as pausas. */
-export const palavrasPara = (segundos: number): number => Math.round(segundos * 2.1);
+/** Quase duas palavras por segundo, já com as pausas e o respiro entre as cenas (conferido com um roteiro real). */
+export const palavrasPara = (segundos: number): number => Math.round(segundos * 1.8);
 export const contarPalavras = (r: Roteiro): number => r.cenas.reduce((n, c) => n + c.falas.reduce((m, f) => m + separar(f.texto).length, 0), 0);
 
-const apelido = (nome: string) =>
+/** "Narrador", "narradora" e "narrador(a)" são a mesma pessoa. */
+const apelido = (nome: string) => (/^\s*narrador/i.test(nome) ? 'narrador' : semAcento(nome));
+const semAcento = (nome: string) =>
   nome.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
 
 /** Quem já existe no vídeo fica como a pessoa deixou; quem é novo ganha uma voz ainda não usada, se houver. */
@@ -77,8 +79,7 @@ function elenco(video: Video, roteiro: Roteiro, vozes: string[]): Map<string, Um
     if (porNome.has(chave)) continue;
     const usadas = new Set([...porNome.values()].map((p) => p.voz.id));
     const voz = vozes.find((v) => !usadas.has(v)) ?? vozes[porNome.size % Math.max(1, vozes.length)] ?? 'padrao';
-    const narra = chave === 'narrador' || chave === 'narradora';
-    porNome.set(chave, Personagem.parse({ ...novo, id: `p-${chave || porNome.size}`, papel: narra ? 'narrador' : 'personagem', voz: { id: voz } }));
+    porNome.set(chave, Personagem.parse({ ...novo, id: `p-${chave || porNome.size}`, papel: chave === 'narrador' ? 'narrador' : 'personagem', voz: { id: voz } }));
   }
   return porNome;
 }
@@ -87,7 +88,7 @@ function elenco(video: Video, roteiro: Roteiro, vozes: string[]): Map<string, Um
 export function aplicarRoteiro(video: Video, roteiro: Roteiro, vozes: string[]): void {
   const pessoas = elenco(video, roteiro, vozes);
   const narrador = video.personagens.find((p) => p.papel === 'narrador');
-  if (narrador) for (const nome of ['narrador', 'narradora']) pessoas.set(nome, narrador);
+  if (narrador) pessoas.set('narrador', narrador);
   const quem = (nome: string) => pessoas.get(apelido(nome))?.id ?? null;
   let n = 0;
   const id = (tipo: string) => `${tipo}${++n}`;

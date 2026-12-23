@@ -5,7 +5,7 @@ import { impressaoDoArquivo } from './guarda/midias.ts';
 import type { Video } from './modelo/esquema.ts';
 import { arquivosDoHtml } from './modelo/html-seguro.ts';
 import { gravacaoVale } from './modelo/impressao.ts';
-import { falas } from './modelo/percorrer.ts';
+import { falas, semFoto } from './modelo/percorrer.ts';
 import { blocoVale } from './modelo/producao.ts';
 import { linhaDoTempo } from './modelo/tempo.ts';
 
@@ -40,6 +40,7 @@ export function problemas(video: Video): Problema[] {
     novo('arrumar', 'voz_de_teste', 'A voz ainda é a de teste (apitos).', 'Ligue o motor de voz real e grave de novo.');
   }
 
+  const cenasSemFoto = semFoto(video);
   video.cenas.forEach((cena, n) => {
     const noTempo = linha.cenas[n];
     if (!noTempo) return;
@@ -54,6 +55,9 @@ export function problemas(video: Video): Problema[] {
       }
     } else if (!cena.elementos.length) {
       novo('arrumar', 'cena_vazia', `Não aparece nada na ${nome}.`, 'Coloque uma foto, um texto ou outro elemento com alterar_cena.', { cena: cena.id });
+    }
+    if (cenasSemFoto.includes(cena)) {
+      novo('olhar', 'sem_foto', `A ${nome} ainda não tem a foto pedida: "${cena.tipo === 'imagens_reais' ? cena.busca.split('|')[0]?.trim() : ''}".`, 'Use produzir para o programa procurar, ou escolha uma com buscar_imagens.', { cena: cena.id });
     }
     if (noTempo.duracao < 1.2) {
       novo('olhar', 'cena_curta', `A ${nome} dura só ${noTempo.duracao} s.`, 'Aumente duracaoMinima.', { cena: cena.id });

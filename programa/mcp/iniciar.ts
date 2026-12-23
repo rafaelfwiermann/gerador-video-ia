@@ -15,12 +15,15 @@ import { operacoesPara } from '../operacoes/index.ts';
 import { acharLigado, esperarLigado, pastaDosVideos, pedirComoIa, type Ligado } from '../servidor/estado.ts';
 
 const INSTRUCOES = `Cria e edita vídeos neste computador. Responda à pessoa em português simples.
-Ordem do trabalho: criar_video, salvar_roteiro, gerar vozes, a pessoa aprova a voz na tela, montar as cenas, gerar animações, conferir com folha_de_quadros e conferir_imagem, a pessoa aprova o vídeo na tela, gerar mp4.
+Caminho curto: criar_do_tema faz tudo a partir de um tema; a pessoa aprova o roteiro na tela e o resto segue sozinho.
+Para escrever você mesmo, a ordem é: criar_video, salvar_roteiro, gerar vozes, a pessoa aprova a voz na tela, montar as cenas, gerar animações, conferir com folha_de_quadros e conferir_imagem, a pessoa aprova o vídeo na tela, gerar mp4.
 Há dois tipos de cena, que podem se misturar: imagens_reais (fotos, vídeos, textos, gráficos, HTML) e historia_animada (personagens, cenário, ações e câmera).
 Nada se marca em segundos: prenda cada peça a uma palavra da fala. Quando a voz muda, tudo acompanha.
 Toda mudança pede versaoLida, que vem em cada resposta. Se for recusada por versão velha, leia de novo e veja o que a pessoa mudou antes de repetir.
 Para voltar atrás, use desfazer com o número da mudança; o trabalho posterior fica. Conflito se mostra à pessoa.
 Só a pessoa aprova, e só na tela. Toda resposta traz "proximo", com o passo seguinte.`;
+
+const FALAM_COM_FORA = new Set(['buscar_imagens', 'usar_imagem', 'criar_do_tema', 'reescrever_roteiro', 'produzir']);
 
 let ligando: Promise<Ligado> | null = null;
 
@@ -96,7 +99,7 @@ serveStdio(() => {
         title: o.titulo,
         description: o.descricao,
         inputSchema: fromJsonSchema<Record<string, unknown>>(z.toJSONSchema(o.entrada, { io: 'input' }) as Parameters<typeof fromJsonSchema>[0], semConferir),
-        annotations: { readOnlyHint: o.so_leitura, destructiveHint: false, openWorldHint: o.nome === 'buscar_imagens' },
+        annotations: { readOnlyHint: o.so_leitura, destructiveHint: false, openWorldHint: FALAM_COM_FORA.has(o.nome) },
       },
       (entrada, ctx) => executar(o.nome, entrada, ctx.mcpReq.signal),
     );

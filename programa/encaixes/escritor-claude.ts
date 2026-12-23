@@ -2,6 +2,7 @@
  * Escritor de verdade: o Claude Code já instalado e logado neste computador.
  * Só texto entra e só texto sai: sem ferramentas, sem arquivos, sem MCP e sem os ajustes da pessoa.
  */
+import { stripVTControlCharacters } from 'node:util';
 import * as z from 'zod';
 import { ErroDoPedido } from '../erros.ts';
 import { ROTEIROS } from '../modelo/roteiro.ts';
@@ -40,10 +41,17 @@ export function ambienteDoEscritor(ambiente: NodeJS.ProcessEnv): NodeJS.ProcessE
 
 export const argumentosDoEscritor = (tipo: PedidoDeRoteiro['tipo'], modelo: string): string[] => [
   '--print',
-  ...['--safe-mode', '--restricted', '--strict-mcp-config', '--no-session-persistence', '--no-chrome'],
-  ...['--tools', '', '--disallowedTools', 'mcp__*'],
-  ...['--model', modelo, '--system-prompt', `${REGRAS}\n- ${DE_CADA_TIPO[tipo]}`],
-  ...['--output-format', 'json', '--json-schema', JSON.stringify(z.toJSONSchema(ROTEIROS[tipo]))],
+  '--safe-mode',
+  '--restricted',
+  '--strict-mcp-config',
+  '--no-session-persistence',
+  '--no-chrome',
+  '--tools=',
+  '--disallowedTools=mcp__*',
+  `--model=${modelo}`,
+  `--system-prompt=${REGRAS}\n- ${DE_CADA_TIPO[tipo]}`,
+  '--output-format=json',
+  `--json-schema=${JSON.stringify(z.toJSONSchema(ROTEIROS[tipo], { target: 'draft-7' }))}`,
 ];
 
 const Volta = z.object({ is_error: z.boolean(), result: z.string().default(''), structured_output: z.unknown().optional() });
@@ -56,11 +64,13 @@ export const escritorClaude: Escritor = {
     ctx.progresso(0.1, 'Escrevendo o roteiro');
     const { GERADOR_CLAUDE = 'claude', GERADOR_MODELO = 'sonnet' } = process.env;
     const opcoes = { pasta: ctx.pasta, sinal: ctx.sinal, limiteMs: 300_000, ambiente: ambienteDoEscritor(process.env), entrada: escreverPedido(pedido) };
-    const { saida } = await rodar(GERADOR_CLAUDE, argumentosDoEscritor(pedido.tipo, GERADOR_MODELO), opcoes).catch((erro: NodeJS.ErrnoException & { saida?: string }) => {
+    const { saida } = await rodar(GERADOR_CLAUDE, argumentosDoEscritor(pedido.tipo, GERADOR_MODELO), opcoes).catch((erro: NodeJS.ErrnoException & { saida?: string; erros?: string }) => {
       if (erro.code === 'ENOENT') throw new ErroDoPedido('falhou', 'O Claude Code não foi encontrado neste computador, e é ele que escreve o roteiro.', COMO_ENTRAR);
       // Conta desconectada e limite de uso saem com erro, mas explicam na resposta.
       if (erro.saida?.trim().startsWith('{')) return { saida: erro.saida };
-      throw erro;
+      ctx.sinal.throwIfAborted();
+      const motivo = stripVTControlCharacters(erro.erros ?? '').trim().slice(-300) || erro.message;
+      throw new ErroDoPedido('falhou', `O Claude Code não conseguiu escrever o roteiro. ${motivo}`, 'Tente de novo. Se repetir, atualize o Claude Code.');
     });
     const volta = Volta.parse(JSON.parse(saida));
     if (volta.is_error || volta.structured_output === undefined) {

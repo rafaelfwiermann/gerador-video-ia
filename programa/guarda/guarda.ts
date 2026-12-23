@@ -155,6 +155,16 @@ export class Guarda {
     });
   }
 
+  /** Mudança sobre a versão de hoje, qualquer que seja. Só para trabalho do programa; `mudar` confere se ainda vale. */
+  alterarAgora(id: string, pedido: Omit<Pedido, 'versaoLida' | 'exata'>, mudar: (video: Video) => void): Promise<Video> {
+    return this.#emOrdem(id, async () => this.#aplicar(await this.ler(id), pedido, mudar));
+  }
+
+  /** Espera a vez neste vídeo. Para quem grava ao lado do video.json, como as aprovações. */
+  naVez<T>(id: string, fazer: () => Promise<T>): Promise<T> {
+    return this.#emOrdem(id, fazer);
+  }
+
   /**
    * Resultado de um trabalho demorado (voz, bloco 3D). Entra por cima da versão de hoje, sem exigir a versão lida,
    * porque só preenche campos que ninguém edita. `mudar` precisa conferir se o pedido ainda vale.
