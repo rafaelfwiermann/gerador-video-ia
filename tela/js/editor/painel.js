@@ -2,16 +2,20 @@
 import { $, $$, botao, el } from '../base.js';
 import { ico } from '../icones.js';
 import { abaCena } from './abas/cena.js';
-import { avisoDeVozes } from './abas/fala.js';
+import { avisoDeTrabalho } from './abas/fala.js';
 import { abaFotos } from './abas/fotos.js';
 import { abaIa } from './abas/ia.js';
 import { abaPeca } from './abas/peca.js';
-import { cenaAtual, ed, pecaEscolhida, sinal } from './estado.js';
+import { abaFala, abaSom, abaSons } from './abas/sons.js';
+import { abaVisual } from './abas/visual.js';
+import { cenaAtual, ed, falaEscolhida, pecaEscolhida, sinal, somEscolhido } from './estado.js';
 import { cartaoDaIa } from './ia-mudou.js';
 
 /** [id, nome, ícone, o que mostra] */
 const ABAS = [
   ['cena', 'Cena', 'cena', conteudoDaCena],
+  ['sons', 'Sons', 'som', abaSons],
+  ['visual', 'Visual', 'paleta', abaVisual],
   ['ia', 'Pedir à IA', 'conversa', abaIa],
 ];
 
@@ -19,6 +23,10 @@ function conteudoDaCena() {
   const cena = cenaAtual();
   if (!cena) return [el('p', 'dica', 'Este vídeo ainda não tem cenas.')];
   if (ed.sub?.tipo === 'fotos' && ed.sub.cena === cena.id) return abaFotos();
+  const som = somEscolhido();
+  if (som) return abaSom(cena, som);
+  const fala = falaEscolhida();
+  if (fala) return abaFala(cena, fala);
   const peca = pecaEscolhida();
   return peca?.tipo ? abaPeca(cena, peca) : abaCena(cena);
 }
@@ -75,14 +83,14 @@ export function painel(lado) {
 
   const dentro = el('div', 'lado-rola');
   if (ed.daIa) dentro.append(cartaoDaIa());
-  const vozes = avisoDeVozes();
-  if (vozes) dentro.append(vozes);
+  const trabalho = avisoDeTrabalho();
+  if (trabalho) dentro.append(trabalho);
   const [, , , conteudo] = ABAS.find(([id]) => id === ed.aba) ?? ABAS[0];
   dentro.append(...conteudo());
   lado.replaceChildren(abas, dentro);
 
   // Mesma página de antes: volta para onde a pessoa estava lendo e para o botão em que estava.
-  const agora = [ed.aba, ed.sub?.tipo, cenaAtual()?.id, pecaEscolhida()?.id].join('/');
+  const agora = [ed.aba, ed.sub?.tipo, cenaAtual()?.id, ed.sel?.id].join('/');
   if (agora === mostrado) dentro.scrollTop = rolagem;
   mostrado = agora;
   if (nomeDoFoco) {

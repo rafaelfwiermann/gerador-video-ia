@@ -44,8 +44,10 @@ export async function lerMontado(video, formato) {
     ...peca(a),
     volume: numero(a, 'data-volume'),
     trilha: numero(a, 'data-track-index'),
+    corte: numero(a, 'data-media-start'),
   }));
-  return { cenas, sons };
+  const legendas = [...raiz.querySelectorAll('p.legenda')].map((p) => ({ ...peca(p), texto: p.textContent }));
+  return { cenas, sons, legendas };
 }
 
 /* ---------- miniaturas ---------- */

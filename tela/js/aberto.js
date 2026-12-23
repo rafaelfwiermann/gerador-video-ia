@@ -43,7 +43,7 @@ async function ler(id) {
     if (falhou) return { falhou };
     const { versao } = video.dados;
     if (linha.dados.versao !== versao || historico.dados.versao !== versao) continue;
-    const montado = await lerMontado(id, video.dados.formato).catch(() => ({ cenas: new Map(), sons: [] }));
+    const montado = await lerMontado(id, video.dados.formato).catch(() => ({ cenas: new Map(), sons: [], legendas: [] }));
     return {
       lido: {
         id,

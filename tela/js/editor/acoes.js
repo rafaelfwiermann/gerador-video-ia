@@ -2,7 +2,7 @@
 import { atual, mudar, terminarFila } from '../aberto.js';
 import { perguntar, recado } from '../avisos.js';
 import { el, esc } from '../base.js';
-import { semEnfeite } from '../palavras.js';
+import { limpa, prenderEm, semEnfeite } from '../palavras.js';
 import { pedir } from '../servidor.js';
 import { acharPeca, cenaEm, cenaNoTempo, cenaPorId, ed, mostrarCena, novoId, selecionar, sinal, tocarEmVolta } from './estado.js';
 
@@ -223,6 +223,84 @@ async function gravarVozesDe(video) {
   return r.ok;
 }
 
+/** Outra gravação do mesmo texto, para quando a primeira não ficou boa. */
+export async function regravarFala(id) {
+  const r = await pedir('regravar_fala', { video: atual.id, fala: id });
+  recado(r.ok ? 'Gravando de novo. A gravação antiga toca até a nova ficar pronta.' : r.erro.mensagem);
+  sinal('painel');
+}
+
+/* ---------- sons, música e volumes ---------- */
+
+/** A palavra (ou o começo da cena) mais perto de um instante. Som nunca é preso a segundos. */
+export function pontoMaisPerto(cena, instante) {
+  const pontos = [
+    { t: cena.inicio, em: { em: 'cena', ponto: 'inicio' }, nome: 'começo da cena' },
+    ...cena.falas.flatMap((f) => f.palavras.map((p, i) => ({ t: p.inicio, em: prenderEm(f, i), nome: `“${limpa(p.texto)}”` }))),
+  ];
+  return pontos.reduce((m, p) => (Math.abs(p.t - instante) < Math.abs(m.t - instante) ? p : m));
+}
+
+export async function colocarSom(midia, nome) {
+  const { cena } = cenaEm(ed.previa.tempo) ?? {};
+  if (!cena) return void recado('O vídeo ainda não tem cenas.');
+  const ponto = pontoMaisPerto(cena, ed.previa.tempo);
+  const id = novoId('som');
+  const r = await fazer('alterar_cena', { cena: cena.id, sons: [{ id, midia, entra: ponto.em }] });
+  if (!r.ok) return;
+  selecionar({ tipo: 'som', cena: cena.id, id });
+  comDesfazer(`${nome} entrou em ${ponto.nome}.`);
+}
+export async function apagarSom(idDaCena, id) {
+  const r = await fazer('alterar_cena', { cena: idDaCena, tirar: [id] });
+  if (!r.ok) return;
+  selecionar(null);
+  comDesfazer('Som apagado.');
+}
+const doSom = (cena, id, campos) => ({ onde: campos.map((k) => `cenas > ${cena} > sons > ${id} > ${k}`) });
+export const moverSom = (cena, id, ponto) => fazer('prender', { cena, peca: id, em: ponto.em }, doSom(cena, id, ['entra']));
+export const apararSom = (cena, id, trecho) => fazer('aparar_som', { cena, som: id, ...trecho }, doSom(cena, id, Object.keys(trecho)));
+
+export async function dividirSom(cena, id, em) {
+  const r = await fazer('dividir_som', { cena, som: id, em });
+  if (r.ok) comDesfazer('Som dividido em dois.');
+}
+
+export function mudarTrilha(trilha, campos) {
+  const onde = trilha.startsWith('personagem:') ? `personagens > ${trilha.slice(11)}` : `mixagem > ${trilha}`;
+  return fazer('ajustar_trilha', { trilha, ...campos }, { onde: Object.keys(campos).map((k) => `${onde} > ${k}`) });
+}
+export const trocarMusica = (midia) => fazer('ajustar_video', { musica: { midia } }, { onde: ['musica > midia'] });
+export const mudarLegenda = (campos) => fazer('ajustar_video', { legenda: campos }, { onde: Object.keys(campos).map((k) => `legenda > ${k}`) });
+export const mudarVisual = (campos) => fazer('ajustar_video', { visual: campos }, { onde: Object.keys(campos).map((k) => `visual > ${k}`) });
+export const mudarFormato = (formato) => fazer('ajustar_video', { formato }, { onde: ['formato'] });
+
+/** Trocar a voz pede gravar as falas de novo; quem estava preso às palavras acompanha. */
+export async function trocarVoz(personagem, voz) {
+  const video = atual.id;
+  const r = await fazer('mudar_personagem', { personagem, voz }, { onde: [`personagens > ${personagem} > voz`] });
+  if (!r.ok) return;
+  comDesfazer('Voz trocada. As falas estão sendo gravadas de novo.');
+  await gravarVozesDe(video);
+}
+
+/** Som do computador. A duração é lida aqui, porque o programa só mede WAV. */
+export async function enviarSom(arquivo) {
+  const id = novoId('som');
+  const endereco = URL.createObjectURL(arquivo);
+  const duracao = await new Promise((ok) => {
+    const a = new Audio(endereco);
+    a.addEventListener('loadedmetadata', () => ok(Number.isFinite(a.duration) && a.duration > 0 ? a.duration : null), { once: true });
+    a.addEventListener('error', () => ok(null), { once: true });
+  });
+  URL.revokeObjectURL(endereco);
+  if (duracao === null) {
+    recado('Não consegui abrir este som. Tente MP3 ou WAV.');
+    return null;
+  }
+  return (await enviarArquivo(arquivo, id, MINHA, { duracao })) ? id : null;
+}
+
 /* ---------- fotos ---------- */
 
 async function porNaCena(idDaCena, idDaPeca, midia) {
@@ -251,7 +329,7 @@ export async function usarFotoAchada(idDaCena, idDaPeca, achada) {
 }
 
 /** Envia um arquivo do computador para a pasta do vídeo e o registra como da própria pessoa. */
-export async function enviarArquivo(arquivo, id, licenca) {
+export async function enviarArquivo(arquivo, id, licenca, mais = {}) {
   const nome = arquivo.name.replace(/\.\w+$/, '') || 'Meu arquivo';
   const resposta = await fetch(`/arquivos?video=${atual.id}&nome=${encodeURIComponent(arquivo.name)}`, {
     method: 'POST',
@@ -262,7 +340,7 @@ export async function enviarArquivo(arquivo, id, licenca) {
     recado(resposta.erro.mensagem);
     return false;
   }
-  return (await fazer('adicionar_midia', { arquivo: resposta.dados.arquivo, id, nome, licenca })).ok;
+  return (await fazer('adicionar_midia', { arquivo: resposta.dados.arquivo, id, nome, licenca, ...mais })).ok;
 }
 const MINHA = { nome: 'Arquivo da própria pessoa', uso: 'proprio', autor: 'Você', fonte: 'Seu computador' };
 
