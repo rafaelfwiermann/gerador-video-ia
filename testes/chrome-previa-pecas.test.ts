@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test, type TestContext } from 'node:test';
 import { launch, type Page } from 'puppeteer-core';
-import { acharChrome } from '../programa/chrome.ts';
+import { navegadorDeDesenho } from '../programa/chrome.ts';
 import { ligarServidor } from '../programa/servidor/servidor.ts';
 import { pastaTemporaria, programaDeTeste } from './apoio.ts';
 
@@ -58,7 +58,7 @@ async function abrir(t: TestContext, vezes = 0) {
   const s = await ligarServidor(p, { porta: 0, tela, abrirTela: () => {}, desligar: () => {} });
   t.after(() => s.fechar());
   const perfil = await mkdtemp(join(tmpdir(), 'gerador-perfil-'));
-  const navegador = await launch({ executablePath: acharChrome(), headless: true, args: ['--no-sandbox', '--mute-audio'], userDataDir: perfil });
+  const navegador = await launch({ executablePath: navegadorDeDesenho(), headless: 'shell', args: ['--no-sandbox', '--mute-audio'], userDataDir: perfil });
   t.after(async () => {
     await navegador.close();
     await rm(perfil, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
