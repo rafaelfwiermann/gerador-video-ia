@@ -24,6 +24,13 @@ const porNome = new Map(OPERACOES.map((o) => [o.nome, o]));
 export const operacoesPara = (autor: Contexto['autor']): Operacao[] =>
   OPERACOES.filter((o) => o.quem === 'todos' || o.quem === autor);
 
+const SEM_CODIGO = () =>
+  new ErroDoPedido(
+    'invalido',
+    'Cena animada não aceita código. Quem monta o desenho é o programa, a partir de lugar, hora, clima, personagens, ações, expressões e câmera. Nada foi salvo.',
+    'Tire o campo "codigo" e descreva a cena com acoes, camera e lugar.',
+  );
+
 export async function executar(ctx: Contexto, nome: string, bruto: unknown): Promise<Resposta> {
   const o = porNome.get(nome);
   if (!o) throw new ErroDoPedido('nao_encontrado', `Não existe a operação "${nome}".`, `Operações: ${operacoesPara(ctx.autor).map((x) => x.nome).join(', ')}.`);
@@ -32,6 +39,7 @@ export async function executar(ctx: Contexto, nome: string, bruto: unknown): Pro
   }
   const lido = o.entrada.safeParse(bruto ?? {});
   if (!lido.success) {
+    if (lido.error.issues.some((i) => i.code === 'unrecognized_keys' && i.keys.includes('codigo') && !i.path.includes('elementos'))) throw SEM_CODIGO();
     throw new ErroDoPedido('invalido', z.prettifyError(lido.error), 'Corrija os campos acima e envie de novo. Nada foi salvo.');
   }
   return o.fazer(ctx, lido.data as never);
