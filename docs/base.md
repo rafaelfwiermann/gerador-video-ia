@@ -15,7 +15,7 @@ Os vídeos ficam em `videos/`, fora do Git. A variável `GERADOR_PASTA` troca o 
 
 ## As regras que sustentam o resto
 
-1. **Um arquivo é a verdade:** `videos/<id>/video.json`. O HTML do HyperFrames é gerado dele a cada uso e nunca é editado, então remontar não apaga ajuste.
+1. **Um arquivo é a verdade:** `videos/<id>/video.json`. O HTML do HyperFrames é gerado dele a cada uso e nunca é editado, então remontar não apaga ajuste. Ao lado fica `video.copia.json`, usada sozinha se o primeiro ficar ilegível.
 2. **Ninguém digita segundos.** Tudo entra no começo ou no fim da cena, ou preso a uma palavra: `{"em":"palavra","fala":"f1","palavra":"sino","vez":1}`. Os instantes saem da voz (`programa/modelo/tempo.ts`).
 3. **Toda mudança leva `versaoLida`.** Se alguém mudou antes, ela é recusada (`versao_velha`) com a lista do que mudou.
 4. **Desfazer tira só uma mudança.** Se alguém mexeu no mesmo ponto depois, nada é desfeito e vem `conflito`. Mostre à pessoa e, se ela quiser, repita com `emConflito: "manter_posteriores"`. Desfazer um "desfazer" refaz.
@@ -73,7 +73,9 @@ Quando chegar um aviso `video` com versão maior que a sua, leia o vídeo de nov
 | Conferir e gerar MP4 | `aprovar` (`voz` ou `video`), `gerar` (`mp4`), `acompanhar_geracao`, `cancelar_geracao` |
 | Mexer numa história animada | `alterar_cena` com `acoes`, `camera`, `cenario`; depois `gerar` (`animacoes`) |
 
-Botões de desfazer e refazer, com a lista de `historico`: **desfazer** usa a mais nova com `daParaDesfazer` e `desfez` vazio; **refazer** usa a mais nova com `daParaDesfazer` e `desfez` preenchido.
+Botões de desfazer e refazer: `historico` devolve `botoes: { desfazer, refazer }`, cada um com o número a mandar para `desfazer`, ou `null` se não há o que fazer.
+
+`listar_videos` pode trazer `comProblema`: vídeos que não abriram, com o motivo. Mostre-os na lista; nunca os esconda.
 
 Para ter o que mostrar: `criar_exemplo` com `sino_da_padaria` ou `de_onde_vem_a_chuva`.
 
