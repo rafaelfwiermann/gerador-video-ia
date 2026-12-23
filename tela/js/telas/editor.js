@@ -11,6 +11,7 @@ import { somarDaIa } from '../editor/ia-mudou.js';
 import { imagem } from '../editor/imagem.js';
 import { agulha, apagarEscolhido, centrar, dividirEscolhido, linha, marcarNaLinha } from '../editor/linha.js';
 import { campoEmUso, ligarPainel, painel } from '../editor/painel.js';
+import { refaz } from '../editor/refaz.js';
 import { marcarEscolhida, marcarVista, tira } from '../editor/tira.js';
 import { transporte } from '../editor/transporte.js';
 import { ico } from '../icones.js';
@@ -117,11 +118,13 @@ export async function telaEditor(lugar, id) {
     ed.completa = !ed.completa;
     pintarAlternar();
     embaixo();
+    refazendo.pintar();
     if (ed.completa) centrar();
   }
   const pintarBarra = transporte($('#tr', lugar), { cheia: visor, extra: [alternar] });
   mexerNaAltura($('#divisor', lugar), quadro, base);
   const naImagem = imagem(visor, caixa);
+  const refazendo = refaz(visor);
   ligarPainel(lado);
   aoConflitar(decidirConflito);
 
@@ -177,6 +180,7 @@ export async function telaEditor(lugar, id) {
       const novo = no && t.estado === 'fazendo' ? avisoDeTrabalho() : null;
       if (novo) no.replaceWith(novo);
       else painel(lado);
+      void refazendo.atualizar();
       if (t.estado === 'falhou') recado(`Não deu certo: ${t.erro}`, null, null, 9000);
     }),
     aoMudar('mudou', ({ antes, agora, novas }) => {
@@ -189,6 +193,7 @@ export async function telaEditor(lugar, id) {
       semCenas();
       pintarAlternar();
       embaixo();
+      refazendo.mudou(novas);
       conferirCampos();
       painel(lado);
       void mostrar({ guardarAntiga: daIa.length > 0 }).then(() => daIa.length && ed.previa && painel(lado));
@@ -240,6 +245,7 @@ export async function telaEditor(lugar, id) {
   barraDeCima.pintar();
   pintarAlternar();
   embaixo();
+  void refazendo.atualizar();
   encaixar(caixa, visor, atual.dados.formato);
   pintarBarra();
   painel(lado);
@@ -254,6 +260,7 @@ export async function telaEditor(lugar, id) {
     largar.forEach((f) => f());
     aoConflitar(async () => false);
     pararSom();
+    refazendo.fechar();
     ed.previa.fechar();
     ed.previa = null;
     fechar();

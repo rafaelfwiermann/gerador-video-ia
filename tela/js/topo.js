@@ -15,6 +15,8 @@ const PECAS = {
   mp4: ['Arquivo MP4', 'de exemplo', 'ainda não ligado'],
 };
 
+const CURTOS = { voz: 'voz', imagens: 'fotos', motor3d: 'desenho' };
+
 /** O que ainda é de teste no programa ligado. Lista vazia quando tudo for de verdade. */
 export async function pecasDeTeste() {
   const r = await pedir('opcoes');
@@ -22,7 +24,7 @@ export async function pecasDeTeste() {
   return Object.entries(PECAS).flatMap(([id, [nome, deTeste, falta]]) => {
     const peca = r.dados.pecas[id];
     if (peca && !peca.deTeste) return [];
-    return [{ id, nome, situacao: peca ? deTeste : falta }];
+    return [{ id, nome, situacao: peca ? deTeste : falta, curto: peca ? CURTOS[id] : undefined }];
   });
 }
 
@@ -46,7 +48,12 @@ export function topo(aqui, { meio = [], fim = [] } = {}) {
   const teste = botao('tag-proto', 'Peças de teste', mostrarPecas);
   teste.setAttribute('aria-haspopup', 'dialog');
   teste.hidden = true;
-  void pecasDeTeste().then((l) => (teste.hidden = !l.length));
+  void pecasDeTeste().then((lista) => {
+    teste.hidden = !lista.length;
+    // Diz de cara o que não é de verdade; o clique explica cada um.
+    const nomes = lista.filter((p) => p.curto).map((p) => p.curto);
+    if (nomes.length) teste.textContent = `De teste: ${nomes.length > 1 ? `${nomes.slice(0, -1).join(', ')} e ${nomes.at(-1)}` : nomes[0]}`;
+  });
   // Configurações fica à vista em toda tela: é onde se liga o que o programa usa de fora.
   const ajustes = existe('ler_configuracoes')
     ? [botao(`bt-ajustes${aqui === 'ajustes' ? ' aqui' : ''}`, `${ico('ajustes', 18)}<span>Configurações</span>`, () => (location.hash = '#/configuracoes'))]

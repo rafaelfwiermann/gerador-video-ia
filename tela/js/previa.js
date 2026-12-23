@@ -69,6 +69,8 @@ export class Previa extends EventTarget {
     const nova = el('hyperframes-player', 'atras');
     nova.setAttribute('disable-click-to-play', '');
     nova.setAttribute('disable-fullscreen', '');
+    // Sem isto, o motor borra a imagem e mostra a marca dele enquanto carrega um filme.
+    nova.setAttribute('assets-loading-ui', 'none');
     nova.setAttribute('src', `${naPrevia(video)}?v=${versao}`);
     nova.inert = true;
     const pronta = ate(nova, 'ready', 20_000);

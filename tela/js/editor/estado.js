@@ -9,6 +9,8 @@ export const ed = {
   aba: 'cena',
   /** Uma página dentro da aba, como a busca de fotos: { tipo, ... } */
   sub: null,
+  /** A ação ou câmera aberta no painel, pelo id */
+  aberta: null,
   /** O painel do lado está aberto? */
   lado: true,
   /** Linha do tempo aberta, em vez da tira de cenas */

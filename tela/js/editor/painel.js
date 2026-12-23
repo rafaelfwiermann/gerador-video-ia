@@ -1,7 +1,10 @@
 /** O painel do lado: abas e o que está dentro delas. */
 import { $, $$, botao, el } from '../base.js';
+import { atual } from '../aberto.js';
 import { ico } from '../icones.js';
 import { abaCena } from './abas/cena.js';
+import { abaElenco } from './abas/elenco.js';
+import { abaCenaAnimada } from './abas/historia.js';
 import { avisoDeTrabalho } from './abas/fala.js';
 import { abaFotos } from './abas/fotos.js';
 import { abaIa } from './abas/ia.js';
@@ -14,10 +17,14 @@ import { cartaoDaIa } from './ia-mudou.js';
 /** [id, nome, ícone, o que mostra] */
 const ABAS = [
   ['cena', 'Cena', 'cena', conteudoDaCena],
+  ['elenco', 'Elenco', 'elenco', abaElenco],
   ['sons', 'Sons', 'som', abaSons],
   ['visual', 'Visual', 'paleta', abaVisual],
   ['ia', 'Pedir à IA', 'conversa', abaIa],
 ];
+
+/** O Elenco só aparece em vídeo que tem personagem ou cena animada. */
+const temElenco = () => atual.cenas.some((c) => c.animacao) || atual.dados.personagens.some((p) => p.papel !== 'narrador');
 
 function conteudoDaCena() {
   const cena = cenaAtual();
@@ -28,7 +35,8 @@ function conteudoDaCena() {
   const fala = falaEscolhida();
   if (fala) return abaFala(cena, fala);
   const peca = pecaEscolhida();
-  return peca?.tipo ? abaPeca(cena, peca) : abaCena(cena);
+  if (peca?.tipo) return abaPeca(cena, peca);
+  return cena.animacao ? abaCenaAnimada(cena) : abaCena(cena);
 }
 
 /** A pessoa está digitando no painel? Então ele não pode ser redesenhado agora. */
@@ -57,7 +65,9 @@ export function painel(lado) {
 
   const abas = el('div', 'abas');
   abas.setAttribute('role', 'tablist');
-  for (const [id, nome, icone] of ABAS) {
+  const servem = ABAS.filter(([id]) => id !== 'elenco' || temElenco());
+  if (!servem.some(([id]) => id === ed.aba)) ed.aba = 'cena';
+  for (const [id, nome, icone] of servem) {
     const on = ed.lado && ed.aba === id;
     const b = botao(on ? 'on' : '', `${ico(icone, 20)}<span>${nome}</span>`, () => {
       ed.aba = id;
