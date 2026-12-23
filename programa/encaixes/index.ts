@@ -14,7 +14,13 @@ export const encaixesAtuais = (casa: string, ajustes: Ajustes): Encaixes => ({
   imagens: imagensReais(join(casa, '..', '_imagens'), {
     async escolhas() {
       const { preferencias, desligadas } = await ajustes.ler();
-      const chavePexels = desligadas.includes('pexels') ? null : await ajustes.chave('pexels');
+      // Chave que não abre (outro computador, outro usuário) desliga só o Pexels; as outras fontes não dependem dela.
+      const chavePexels = desligadas.includes('pexels')
+        ? null
+        : await ajustes.chave('pexels').catch(async (erro: Error) => {
+            await ajustes.anotar('pexels', { mensagem: erro.message, limite: false }).catch(() => {});
+            return null;
+          });
       return { chavePexels, compartilhaIgual: preferencias.aceitarCompartilhaIgual, desligadas };
     },
     anotar: (fonte, falha) => ajustes.anotar(fonte, falha && { mensagem: falha.message, limite: falha.limite }),

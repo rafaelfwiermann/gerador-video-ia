@@ -3,6 +3,7 @@ import * as z from 'zod';
 import { ErroDoPedido } from '../erros.ts';
 import type { ContextoDoTrabalho } from '../encaixes/tipos.ts';
 import type { Trabalho } from '../fila.ts';
+import { mesmoConteudo } from '../modelo/diferenca.ts';
 import { Formato, Personagem, TipoDeVideo, Visual, type Video } from '../modelo/esquema.ts';
 import { falas } from '../modelo/percorrer.ts';
 import { aplicarRoteiro, contarPalavras, palavrasPara, type Roteiro } from '../modelo/roteiro.ts';
@@ -55,10 +56,10 @@ function pedirRoteiro(ctx: Contexto, video: Video, mudar: string | null, seguir:
     const roteiro = await escrever(ctx, video, mudar, trabalho);
     trabalho.sinal.throwIfAborted();
     const vozes = (await ctx.encaixes.voz.vozes()).map((v) => v.id);
-    const oQueFoiLido = JSON.stringify(video.cenas);
     const depois = await ctx.guarda.alterarAgora(video.id, { autor: 'ia', descricao: mudar ? `Reescreveu o roteiro: ${mudar.slice(0, 200)}` : 'Escreveu o roteiro' }, (v) => {
       // Alguém editou as cenas enquanto o roteiro era escrito: o trabalho dessa pessoa vale mais.
-      if (JSON.stringify(v.cenas) !== oQueFoiLido) {
+      // Voz e desenho que ficaram prontos no meio não contam: ninguém editou.
+      if (!mesmoConteudo(v.cenas, video.cenas)) {
         throw new ErroDoPedido('conflito', 'As cenas foram mudadas enquanto o roteiro era escrito, e nada foi trocado.', 'Peça de novo com reescrever_roteiro, se ainda quiser.');
       }
       aplicarRoteiro(v, roteiro, vozes);
