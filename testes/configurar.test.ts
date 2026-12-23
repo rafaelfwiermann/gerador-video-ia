@@ -189,6 +189,35 @@ test('traz a chave antiga do arquivo e do ambiente uma vez, e tira a cópia aber
   assert.equal(await c.chave('pexels'), CHAVE, 'vale a do ambiente');
 });
 
+test('preferências estragadas: vale a cópia, o arquivo ruim é guardado e a pessoa é avisada', async (t) => {
+  const p = await comConexoes(t);
+  const pasta = join(p.pasta, 'ajustes');
+  await p.pessoa('mudar_padroes', { duracao: 90 });
+  await p.pessoa('salvar_chave', { conexao: 'pexels', chave: CHAVE });
+  await writeFile(join(pasta, 'ajustes.json'), '{"padroes":{"dura');
+
+  const reaberto = ajustesDeTeste(pasta);
+  assert.deepEqual(reaberto.avisos, []);
+  assert.equal((await reaberto.ler()).padroes.duracao, 90, 'nada se perdeu');
+  assert.match(reaberto.avisos.join(), /preferências estava estragado\. Vale a cópia/);
+  await reaberto.mudar((g) => (g.padroes.formato = 'em_pe'));
+  assert.deepEqual([(await reaberto.ler()).padroes.duracao, (await reaberto.ler()).padroes.formato], [90, 'em_pe']);
+  const guardado = (await readdir(pasta)).find((f) => f.startsWith('ajustes.estragado-')) ?? assert.fail('o arquivo ruim sumiu');
+  assert.equal(await readFile(join(pasta, guardado), 'utf8'), '{"padroes":{"dura');
+
+  // Sem cópia boa, voltam os padrões, mas com aviso. Na tela, o aviso chega por ler_configuracoes.
+  for (const f of ['ajustes.json', 'ajustes.copia.json']) await writeFile(join(pasta, f), 'x');
+  const { dados } = await p.pessoa('ler_configuracoes');
+  assert.match((dados['avisos'] as string[]).join(), /não havia cópia boa/);
+
+  // Chaves: a cópia também salva, e chave apagada não fica em arquivo nenhum.
+  await writeFile(join(pasta, 'chaves.json'), 'x');
+  const outro = ajustesDeTeste(pasta);
+  assert.equal(await outro.chave('pexels'), CHAVE);
+  await outro.apagarChave('pexels');
+  for (const f of (await readdir(pasta)).filter((x) => x.startsWith('chaves'))) assert.equal((await readFile(join(pasta, f), 'utf8')).trim(), '{}', f);
+});
+
 test('preferências e padrões valem para o vídeo novo; o que é pedido na hora vence', async (t) => {
   const p = await comConexoes(t);
   await p.ia('mudar_padroes', { tipo: 'historia_animada', formato: 'em_pe', duracao: 20, estilo: 'cartaz' });
