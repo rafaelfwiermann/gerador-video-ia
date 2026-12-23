@@ -128,9 +128,19 @@ export interface Fotografo extends Peca {
   conferir(pedido: PedidoDeQuadros, ctx: ContextoDoTrabalho): Promise<ProblemaVisual[]>;
 }
 
+export interface PedidoDeMp4 {
+  /** Pasta com index.html e tudo o que ele usa. */
+  montagem: string;
+  largura: number;
+  altura: number;
+  /** Quantos quadros o arquivo pronto precisa ter. */
+  quadros: number;
+  /** Se o vídeo tem algum som; um MP4 mudo por engano é recusado. */
+  temSom: boolean;
+}
 export interface Exportador extends Peca {
   /** Gera o MP4 final a partir da montagem. Só é chamado com a aprovação da pessoa registrada. */
-  exportar(pedido: { montagem: string }, ctx: ContextoDoTrabalho): Promise<{ arquivo: string }>;
+  exportar(pedido: PedidoDeMp4, ctx: ContextoDoTrabalho): Promise<{ arquivo: string }>;
 }
 
 export interface Encaixes {

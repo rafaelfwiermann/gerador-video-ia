@@ -15,7 +15,8 @@
     "conferir": "node scripts/conferir.mjs",
     "lint": "oxlint --deny-warnings",
     "tipos": "tsc",
-    "testes": "node --test --test-timeout=60000 --test-force-exit \"testes/**/*.test.ts\""
+    "testes:mp4": "node --test --test-force-exit testes/mp4.demorado.ts",
+    "testes":"node --test --test-timeout=60000 --test-force-exit \"testes/**/*.test.ts\""
   },
   "dependencies": {
     "@modelcontextprotocol/server": "2.6.0",
