@@ -60,7 +60,14 @@ Quando chegar um aviso `video` com versão maior que a sua, leia o vídeo de nov
 <hyperframes-player src="{previa}{video}/index.html"></hyperframes-player>
 ```
 
-`{previa}` vem de `GET /api`. O player tem `play()`, `pause()`, `seek(segundos)`, `currentTime`, `duration` e o evento `ready`. Depois de uma mudança, troque o `src` (por exemplo, com `?v=12`) e volte ao mesmo ponto. A página roda presa, sem acesso à tela: para saber onde está cada peça, use `linha_do_tempo`; para clicar em um texto da imagem, desenhe a área por cima.
+`{previa}` vem de `GET /api`. O player tem `play()`, `pause()`, `seek(segundos)`, `currentTime`, `duration` e o evento `ready`. Depois de uma mudança, troque o `src` (por exemplo, com `?v=12`) e volte ao mesmo ponto. A página roda presa, sem acesso à tela: para saber quando cada peça acontece, use `linha_do_tempo`; para saber **onde** ela está, pergunte à prévia por mensagem:
+
+```js
+const previa = player.shadowRoot.querySelector('iframe').contentWindow;
+previa.postMessage({ para: 'previa', pedido: 'pecas', numero: 1 }, '*');
+// volta em "message": { de: 'previa', numero: 1, cena, pecas: [{ id, dentroDe, x, y, largura, altura, aparece, letra }] }, em % da imagem
+previa.postMessage({ para: 'previa', pedido: 'experimentar', peca: 't1', estilo: { left: '30%' } }, '*'); // só enquanto arrasta; nada é salvo
+```
 
 ## Do protótipo para as operações
 

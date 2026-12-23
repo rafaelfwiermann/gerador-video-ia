@@ -408,6 +408,8 @@ export const operacoesDeMudanca = [
         // A posição é sempre calculada aqui, nunca aceita de fora.
         const limpa = em?.em === 'palavra' ? { ...em, indice: undefined } : em;
         Object.assign(achada, { [campo]: limpa });
+        // O atraso de um som dividido só valia para o ponto antigo.
+        if (campo === 'entra' && 'atraso' in achada) achada.atraso = 0;
       });
       return respostaDoVideo(ctx, video);
     },
