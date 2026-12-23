@@ -28,7 +28,8 @@ export async function abrirTela(t: TestContext, { encaixes = encaixesDeTeste(), 
   const erros: string[] = [];
   pagina.on('pageerror', (e) => erros.push(String(e)));
   pagina.on('console', (m) => {
-    if (m.type() === 'error') erros.push(`${m.text()} ${m.location().url ?? ''}`);
+    // 409 é o programa dizendo "o vídeo mudou, leia de novo": a tela trata, mas o navegador sempre anota.
+    if (m.type() === 'error' && !m.text().includes('status of 409')) erros.push(`${m.text()} ${m.location().url ?? ''}`);
   });
   const entrar = () => pagina.goto(s.linkDaTela());
   await entrar();
@@ -40,11 +41,33 @@ export async function ate(pagina: Page, condicao: string, oQue: string, ms = 15_
   await pagina.waitForFunction(condicao, { timeout: ms, polling: 50 }).catch(() => assert.fail(`não aconteceu: ${oQue}`));
 }
 
-/** Clica como a pessoa: pelo nome que ela lê no botão, esperando ele aparecer. */
+/** Troca todo o texto de um campo, digitando. */
+export async function digitar(pagina: Page, seletor: string, texto: string): Promise<void> {
+  await pagina.waitForSelector(seletor);
+  await pagina.focus(seletor);
+  await pagina.keyboard.down('Control');
+  await pagina.keyboard.press('a');
+  await pagina.keyboard.up('Control');
+  await pagina.keyboard.type(texto);
+}
+
+/** Clica com o mouse de verdade. Se a página se redesenhou entre achar e clicar, acha de novo, como uma pessoa. */
+async function apertar(pagina: Page, achar: string, oQue: string): Promise<void> {
+  for (let vez = 0; ; vez++) {
+    const achado = await pagina.waitForFunction(achar, { timeout: 8000, polling: 50 }).catch(() => assert.fail(`não achei ${oQue}`));
+    try {
+      return await (achado as ElementHandle<HTMLElement>).click();
+    } catch (erro) {
+      if (vez === 5) throw erro;
+    }
+  }
+}
+export const clicarEm = (pagina: Page, seletor: string) => apertar(pagina, `document.querySelector(${JSON.stringify(seletor)})`, seletor);
+
+/** Clica pelo nome que a pessoa lê no botão, esperando ele aparecer. */
 export async function clicar(pagina: Page, nome: string, dentro = 'body'): Promise<void> {
   const onde = ['button', '[role=button]', '[role=tab]'].map((b) => `${dentro} ${b}`).join(', ');
   const achar = `[...document.querySelectorAll(${JSON.stringify(onde)})].find((b) =>
     b.checkVisibility() && !b.disabled && [b.getAttribute('aria-label'), b.textContent.trim()].includes(${JSON.stringify(nome)}))`;
-  const achado = await pagina.waitForFunction(achar, { timeout: 8000, polling: 50 }).catch(() => assert.fail(`não achei o botão "${nome}"`));
-  await (achado as ElementHandle<HTMLElement>).click();
+  await apertar(pagina, achar, `o botão "${nome}"`);
 }

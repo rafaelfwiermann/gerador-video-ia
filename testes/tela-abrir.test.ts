@@ -46,10 +46,11 @@ test('o que a IA muda aparece na hora, sem parar o vídeo nem perder o ponto', a
   const { versao } = await guarda.ler(video);
   await ia('alterar_cena', { video, versaoLida: versao, cena: 'janela', ajustes: [{ id: 'fecho', texto: 'Texto da IA' }] });
   await ate(pagina, `${PREVIA} && ${PREVIA} !== window.velha`, 'a prévia nova entrar');
-  assert.match(await pagina.evaluate("document.querySelector('#recados').textContent") as string, /A IA mudou a cena 3\./);
+  await ate(pagina, "document.querySelector('.m-mud')?.textContent.includes('Texto da IA')", 'contar o que mudou');
   const depois = (await pagina.evaluate(SEGUNDO)) as number;
   assert.ok(depois > 200, `voltou para o começo: ${depois}`);
   await ate(pagina, `${SEGUNDO} > ${depois + 20}`, 'continuar tocando');
+  await clicar(pagina, 'Fechar aviso de mudança');
   assert.equal(await pagina.evaluate("document.querySelectorAll('hyperframes-player').length"), 1, 'a prévia velha precisa sair');
   assert.deepEqual(erros, []);
 });

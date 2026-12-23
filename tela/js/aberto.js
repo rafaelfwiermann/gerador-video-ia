@@ -6,7 +6,7 @@ import { lerMontado } from './montado.js';
 import { ouvir, pedir } from './servidor.js';
 
 const avisar = new EventTarget();
-/** eventos: "mudou" ({ antes, agora, novas }) e "salvando" (true ou false) */
+/** eventos: "mudou" ({ antes, agora, novas }), "trabalho" (o trabalho que andou) e "salvando" (true ou false) */
 export function aoMudar(nome, fazer) {
   const receber = (e) => fazer(e.detail);
   avisar.addEventListener(nome, receber);
@@ -86,6 +86,13 @@ async function alcancar(id, versao) {
   for (let vez = 0; vez < 3 && atual?.id === id && atual.versao < versao; vez++) await atualizar();
 }
 ouvir('video', ({ video, versao }) => alcancar(video, versao));
+/** O andamento da fila não muda o vídeo: só atualiza a lista de trabalhos. */
+ouvir('trabalho', (t) => {
+  if (!atual || atual.id !== t.video || t.tipo === 'quadros' || t.tipo === 'imagem') return;
+  const outros = atual.trabalhos.filter((x) => x.id !== t.id);
+  atual.trabalhos = [...outros, t];
+  soltar('trabalho', t);
+});
 ouvir('ligacao', (ligado) => {
   if (ligado) void atualizar();
 });
@@ -94,6 +101,9 @@ ouvir('ligacao', (ligado) => {
 
 let fila = Promise.resolve();
 let naFila = 0;
+
+/** Espera as mudanças já pedidas terminarem. Um Ctrl+Z rápido precisa saber qual foi a última. */
+export const terminarFila = () => fila;
 
 const encosta = (a, b) => a === b || a.startsWith(`${b} > `) || b.startsWith(`${a} > `);
 

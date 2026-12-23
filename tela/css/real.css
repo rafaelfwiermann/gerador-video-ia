@@ -16,8 +16,32 @@
 .com-problema p { color: var(--tx2); font-size: 14px; }
 .salvo.erro { color: var(--atencao); }
 .pop-pecas { width: 400px; } .pop-pecas li { display: flex; justify-content: space-between; gap: 14px; padding: 6px 0; border-top: 1px solid var(--borda); font-size: 14px; } .pop-pecas li span { color: var(--tx2); text-align: right; } .pop-pecas ul { margin: 10px 0; }
-.ed.sem-painel { grid-template-columns: minmax(0, 1fr); }
 .desligado { position: fixed; inset: auto 0 0 0; z-index: 60; padding: 12px 20px; background: var(--atencao); color: var(--tinta); text-align: center; }
-#topo span.nome-video { flex: 0 1 auto; border: 1px solid transparent; white-space: nowrap; overflow: hidden; }
-#topo span.nome-video:hover { border-color: transparent; }
 .ed:not(.completa) .divisor { display: none; }
+
+/* Mexer na imagem: áreas por cima da prévia, que roda presa */
+.areas { position: absolute; inset: 0; z-index: 2; container-type: size; }
+.area { position: absolute; cursor: pointer; border-radius: 0; touch-action: none; } .area:not(.fundo):hover { outline: 1.5px dashed #ffffffb0; outline-offset: 4px; } .area.fundo.on { cursor: grab; } .area.on:not(.fundo) { cursor: move; } .area:focus-visible { outline: 2px solid var(--ponta); outline-offset: 4px; } .area.fundo:focus-visible { outline-offset: -4px; }
+.tocando .area { display: none; }
+.marca-sel { position: absolute; border: 2px solid var(--lapis); outline: 0; pointer-events: none; margin: -3px; box-sizing: content-box; padding: 1px; z-index: 2; } .marca-sel.foto, .marca-sel.video, .marca-sel.html { margin: 0; box-sizing: border-box; }
+.marca-sel .al { position: absolute; pointer-events: auto; width: 14px; height: 14px; background: var(--ponta); border: 2px solid var(--lapis); border-radius: 50%; right: -8px; touch-action: none; } .al[data-al=tamanho] { bottom: -8px; cursor: nwse-resize; } .al[data-al=largura] { top: calc(50% - 7px); cursor: ew-resize; border-radius: 3px; }
+.marca-sel:is(.foto, .video, .html) .al, .marca-sel:not(.texto) .al[data-al=largura] { display: none; }
+.guias i { position: absolute; background: var(--lapis); pointer-events: none; } .guias .v { top: 0; bottom: 0; width: 1px; } .guias .h { left: 0; right: 0; height: 1px; }
+.editor-na-imagem { position: absolute; z-index: 3; outline: 2px solid var(--ponta); outline-offset: 5px; cursor: text; user-select: text; white-space: pre-wrap; overflow-wrap: break-word; width: max-content; }
+
+.aviso-ia { border-left: 3px solid var(--ia); background: #2b3b3d; padding: 6px 10px; font-size: 14px; border-radius: 0 var(--r) var(--r) 0; }
+.conflito { display: grid; gap: 10px; margin: 8px 0 18px; } dialog.caixa .conflito p { margin: 2px 0 0; overflow-wrap: anywhere; } .conflito > div { border-left: 3px solid var(--ponta); padding: 4px 0 4px 10px; } .conflito > .ia { border-color: var(--ia); }
+.palavras-para { display: grid; justify-items: start; } .palavras-para .partes { width: 100%; }
+.trabalho { display: grid; gap: 6px; font-size: 14px; background: var(--visor); padding: 10px 12px; border-radius: var(--r); } .trabalho .c-ac { justify-content: space-between; }
+.fontes-aviso { font-size: 13.5px; color: var(--tx2); }
+.pedido-pronto { white-space: pre-wrap; background: var(--visor); border-radius: var(--r); padding: 10px 12px; font-size: 14px; max-height: 180px; overflow: auto; overflow-wrap: anywhere; }
+.vaga-foto { display: grid; place-items: center; aspect-ratio: 3/2; background: var(--visor); color: var(--tx2); }
+.foto-op:disabled { opacity: 1; } .foto-op[aria-busy=true] img { opacity: .5; }
+.tipo svg { width: 100%; display: block; border-radius: var(--r2); fill: var(--ponta); } .tipo svg .papel { fill: var(--visor); } .tipo:hover svg { box-shadow: 0 0 0 2px var(--ponta); }
+.f-v.pop-tipos .tipos { grid-template-columns: repeat(3, 130px); }
+.feitas { display: grid; gap: 6px; font-size: 14px; } .feitas li { padding-left: 10px; border-left: 3px solid #5d7f86; }
+.hist { grid-template-columns: 38px minmax(0, 1fr) auto; } .hist:disabled { opacity: .55; } .hist.aqui:disabled { opacity: 1; }
+#lado .marca-op { font-size: 14px; } .b-fala .fala-ac select { flex: 1; }
+.salvo { min-width: 66px; }
+.area.on:not(.fundo):hover { outline: none; } .antes .areas { visibility: hidden; } .visor:has(.antes) #barra-el { visibility: hidden; }
+.editor-na-imagem { text-wrap: balance; }
