@@ -112,6 +112,23 @@ test('com uma fala escolhida, apagar tira só a fala; com a agulha fora do som, 
   assert.deepEqual(erros, []);
 });
 
+test('colocar um efeito e ir logo para outra aba: a tela não puxa a pessoa de volta', async (t) => {
+  const { pagina, erros, ler, salvo } = await abrirSino(t);
+  await clicar(pagina, 'Sons');
+  // Segura a resposta do programa até a pessoa já estar em outra aba.
+  const solta = Promise.withResolvers<void>();
+  await pagina.setRequestInterception(true);
+  pagina.on('request', (r) => void (r.url().endsWith('/api/alterar_cena') ? solta.promise.then(() => r.continue()) : r.continue()));
+  await clicar(pagina, 'Colocar efeito Sino');
+  await clicar(pagina, 'Visual');
+  await ate(pagina, "document.querySelector('[data-aba=visual]').getAttribute('aria-selected') === 'true'", 'abrir a aba Visual');
+  solta.resolve();
+  await salvo('efeito novo', async () => (await ler()).cenas.reduce((n, c) => n + c.sons.length, 0) === 4);
+  await ate(pagina, "document.querySelector('#recados').textContent.includes('entrou em')", 'avisar que entrou');
+  assert.equal(await pagina.evaluate("document.querySelector('[data-aba=visual]').getAttribute('aria-selected')"), 'true');
+  assert.deepEqual(erros, []);
+});
+
 test('volume e mudo por personagem, música, legenda, estilo e formato', async (t) => {
   const { pagina, erros, ler, salvo } = await abrirSino(t);
   await clicar(pagina, 'Desligar som: João');
