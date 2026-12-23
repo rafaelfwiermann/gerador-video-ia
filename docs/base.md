@@ -126,6 +126,19 @@ Campos novos em peças que já existiam, todos por `alterar_cena`:
 
 Em `ajustar_video`, um personagem enviado troca o antigo por inteiro. Para mudar um campo só, use `mudar_personagem`; para volume e mudo, `ajustar_trilha`.
 
+## Imagens reais (já ligada)
+
+`buscar_imagens` procura no Wikimedia Commons, no Pexels (só com chave) e no Openverse. `usar_imagem` baixa o arquivo para a pasta do vídeo. Só entra domínio público, CC0, CC BY e a licença do Pexels.
+
+- **Texto da busca:** alternativas separadas por `|`, da específica à ampla: `Mercado Ver-o-Peso Belém | feira de peixe | fish market`.
+- **Cada achado traz:** título, autor, licença com link, página, data, `credito` (linha pronta), `precisaDeCredito` e `avisos`. Os avisos gerais (fonte fora, sem chave) vêm no primeiro.
+- **`miniatura`** é um link da fonte, só para a lista de escolha. A prévia e o vídeo usam sempre o arquivo baixado.
+- **Créditos do vídeo:** `creditosDoVideo(mídias)`, em `programa/encaixes/imagens.ts`. Ainda falta uma operação que entregue esse texto à tela e à IA.
+- **Vídeos curtos:** a peça já busca e baixa (`tipo: "video"`), mas `buscar_imagens` ainda não pede vídeo e `usar_imagem` ainda recusa.
+- **Escolhas da pessoa:** em `videos/_imagens/config.json` (fora do Git): `{"pexelsChave": "...", "aceitarCompartilhaIgual": false}`. A chave também vale pela variável `PEXELS_API_KEY`.
+- **Limites:** o Openverse sem chave aceita cerca de 10 buscas por dia; o programa só o usa quando falta resultado. O Wikimedia pede um contato na identificação; o programa manda uma genérica, e a fonte pode passar a recusar. As buscas ficam guardadas por 24 h.
+- O programa não olha a imagem: confira antes de aprovar. A [prova com cinco assuntos](../programa/encaixes/imagens-prova.md) mostra o que esperar.
+
 ## O que ainda é de mentira
 
 Os formatos estão em `programa/encaixes/tipos.ts`. Ligar uma peça real é escrever um objeto com aquele formato e trocar uma linha em `programa/encaixes/index.ts`.
