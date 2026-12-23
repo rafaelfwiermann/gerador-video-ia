@@ -201,12 +201,15 @@ export async function ligarServidor(programa: Programa, opcoes: OpcoesDoServidor
     const mandar = (evento: string, dados: unknown) => res.write(`event: ${evento}\ndata: ${JSON.stringify(dados)}\n\n`);
     const video = (d: unknown) => mandar('video', d);
     const trabalho = (d: unknown) => mandar('trabalho', d);
+    const configuracoes = () => mandar('configuracoes', {});
+    programa.ajustes.eventos.on('mudou', configuracoes);
     programa.guarda.eventos.on('mudou', video);
     programa.fila.eventos.on('mudou', trabalho);
     const pulso = setInterval(() => res.write(': vivo\n\n'), 20_000);
     res.write(': ligado\n\n');
     req.on('close', () => {
       clearInterval(pulso);
+      programa.ajustes.eventos.off('mudou', configuracoes);
       programa.guarda.eventos.off('mudou', video);
       programa.fila.eventos.off('mudou', trabalho);
     });

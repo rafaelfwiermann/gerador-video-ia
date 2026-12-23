@@ -7,7 +7,7 @@ import { Formato, Personagem, TipoDeVideo, Visual, type Video } from '../modelo/
 import { falas } from '../modelo/percorrer.ts';
 import { aplicarRoteiro, contarPalavras, palavrasPara, type Roteiro } from '../modelo/roteiro.ts';
 import { linhaDoTempo } from '../modelo/tempo.ts';
-import { DoVideo, ParaMudar } from './comum.ts';
+import { DoVideo, ParaMudar, vozDeInicio } from './comum.ts';
 import { operacao, type Contexto } from './tipos.ts';
 import { produzirTudo } from './trabalhos.ts';
 
@@ -69,6 +69,10 @@ function pedirRoteiro(ctx: Contexto, video: Video, mudar: string | null, seguir:
   });
 }
 
+async function exigirEscritor({ ajustes }: Contexto): Promise<void> {
+  if (await ajustes.ligada('claude')) return;
+  throw new ErroDoPedido('invalido', 'A IA que escreve está desligada nas Configurações.', 'Ligue o Claude Code nas Configurações (ligar_conexao), ou escreva as falas com salvar_roteiro.');
+}
 const ACOMPANHE = 'O roteiro está sendo escrito; leva cerca de um minuto. Use acompanhar_geracao com este trabalho.';
 
 export const operacoesDeCriar = [
@@ -80,23 +84,26 @@ export const operacoesDeCriar = [
       'Um pedido só: cria o vídeo e escreve o roteiro com cenas, falas, buscas de fotos ou ações. Depois espera a pessoa aprovar o roteiro na tela e segue sozinho com vozes, fotos e desenhos. Com conferirRoteiro=false, segue sem parar até ficar pronto para assistir. O MP4 sempre espera a aprovação da pessoa.',
     entrada: z.strictObject({
       tema: z.string().trim().min(3).max(2000),
-      tipo: TipoDeVideo,
-      duracao: Duracao.default(PADRAO),
-      formato: Formato.default('deitado'),
-      visual: Visual.prefault({}),
+      tipo: TipoDeVideo.optional().describe('se faltar, como nas Configurações; vale também para os campos abaixo'),
+      duracao: Duracao.optional(),
+      formato: Formato.optional(),
+      visual: Visual.optional(),
       titulo: z.string().trim().min(1).max(200).optional().describe('se faltar, sai do roteiro'),
       narrador: z.string().max(80).optional().describe('id de uma voz de opcoes'),
       personagens: z.array(Personagem).max(6).default([]).describe('se faltar, o roteiro cria os dele'),
-      conferirRoteiro: z.boolean().default(true),
+      conferirRoteiro: z.boolean().optional(),
     }),
-    async fazer(ctx, { tema, tipo, duracao, formato, visual, titulo, narrador, personagens, conferirRoteiro }) {
+    async fazer(ctx, { tema, titulo, narrador, personagens, visual, ...pedidos }) {
+      const { padroes, preferencias } = await ctx.ajustes.ler();
+      const { tipo, duracao, formato, conferirRoteiro } = { ...padroes, ...pedidos };
+      await exigirEscritor(ctx);
       const vozes = await ctx.encaixes.voz.vozes();
       if (narrador !== undefined && !vozes.some((v) => v.id === narrador)) {
         throw new ErroDoPedido('nao_encontrado', `Não existe a voz "${narrador}".`, 'Use opcoes para ver as vozes.');
       }
-      const quemNarra = Personagem.parse({ id: 'narrador', nome: 'Narrador', papel: 'narrador', voz: { id: narrador ?? vozes[0]?.id ?? 'padrao' } });
+      const quemNarra = Personagem.parse({ id: 'narrador', nome: 'Narrador', papel: 'narrador', voz: { id: narrador ?? vozDeInicio(vozes, preferencias.vozPadrao) } });
       const elenco = personagens.some((p) => p.papel === 'narrador') ? personagens : [quemNarra, ...personagens];
-      const video = await ctx.guarda.criar({ titulo: titulo ?? tituloProvisorio(tema), tema, tipo, formato, visual, duracaoAlvo: duracao, personagens: elenco }, ctx.autor);
+      const video = await ctx.guarda.criar({ titulo: titulo ?? tituloProvisorio(tema), tema, tipo, formato, visual: visual ?? { estilo: padroes.estilo }, duracaoAlvo: duracao, personagens: elenco }, ctx.autor);
       const trabalho = pedirRoteiro(ctx, video, null, !conferirRoteiro);
       return { dados: { video: video.id, versao: video.versao, trabalho }, proximo: ACOMPANHE };
     },
@@ -108,6 +115,7 @@ export const operacoesDeCriar = [
     descricao: 'Troca todas as cenas por um roteiro novo sobre o mesmo tema. Em "pedido", diga o que mudar ("mais engraçado", "final mais forte"). Dá para voltar com desfazer.',
     entrada: z.strictObject({ ...ParaMudar, pedido: z.string().trim().max(1000).default(''), duracao: Duracao.optional() }),
     async fazer(ctx, { video: id, versaoLida, pedido, duracao }) {
+      await exigirEscritor(ctx);
       const video = await ctx.guarda.alterar(id, { versaoLida, autor: ctx.autor, descricao: 'Mudou a duração pedida' }, (v) => {
         if (duracao !== undefined) v.duracaoAlvo = duracao;
       });

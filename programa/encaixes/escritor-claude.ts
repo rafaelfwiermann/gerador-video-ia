@@ -2,8 +2,10 @@
  * Escritor de verdade: o Claude Code já instalado e logado neste computador.
  * Só texto entra e só texto sai: sem ferramentas, sem arquivos, sem MCP e sem os ajustes da pessoa.
  */
+import { tmpdir } from 'node:os';
 import { stripVTControlCharacters } from 'node:util';
 import * as z from 'zod';
+import { FalhaDaConexao } from '../ajustes/conexoes.ts';
 import { ErroDoPedido } from '../erros.ts';
 import { ROTEIROS } from '../modelo/roteiro.ts';
 import { rodar } from '../processo.ts';
@@ -34,9 +36,9 @@ function escreverPedido(p: PedidoDeRoteiro): string {
   return `<pedido>\n${linhas.filter(Boolean).join('\n')}\n</pedido>`;
 }
 
-/** Só a conta logada: nenhuma chave de API do ambiente chega até ele, nem restos de outra conversa do Claude. */
+/** Só a conta logada: nenhuma chave do ambiente chega até ele, nem restos de outra conversa do Claude. */
 export function ambienteDoEscritor(ambiente: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
-  return Object.fromEntries(Object.entries(ambiente).filter(([nome]) => nome === 'CLAUDE_CONFIG_DIR' || !/^(ANTHROPIC|CLAUDE)/i.test(nome)));
+  return Object.fromEntries(Object.entries(ambiente).filter(([nome]) => nome === 'CLAUDE_CONFIG_DIR' || !/^(ANTHROPIC|CLAUDE)|API_?KEY|TOKEN|SECRET/i.test(nome)));
 }
 
 export const argumentosDoEscritor = (tipo: PedidoDeRoteiro['tipo'], modelo: string): string[] => [
@@ -57,14 +59,15 @@ export const argumentosDoEscritor = (tipo: PedidoDeRoteiro['tipo'], modelo: stri
 const Volta = z.object({ is_error: z.boolean(), result: z.string().default(''), structured_output: z.unknown().optional() });
 const COMO_ENTRAR = 'Abra um terminal, escreva "claude", entre na sua conta e peça de novo. O vídeo continua salvo.';
 
-export const escritorClaude: Escritor = {
+/** `modelo`: o que a pessoa escolheu nas Configurações, lido a cada pedido. */
+export const escritorClaude = (modelo: () => Promise<string>): Escritor => ({
   nome: 'Claude Code deste computador',
   deMentira: false,
   async escrever(pedido, ctx) {
     ctx.progresso(0.1, 'Escrevendo o roteiro');
-    const { GERADOR_CLAUDE = 'claude', GERADOR_MODELO = 'sonnet' } = process.env;
+    const { GERADOR_CLAUDE = 'claude', GERADOR_MODELO } = process.env;
     const opcoes = { pasta: ctx.pasta, sinal: ctx.sinal, limiteMs: 300_000, ambiente: ambienteDoEscritor(process.env), entrada: escreverPedido(pedido) };
-    const { saida } = await rodar(GERADOR_CLAUDE, argumentosDoEscritor(pedido.tipo, GERADOR_MODELO), opcoes).catch((erro: NodeJS.ErrnoException & { saida?: string; erros?: string }) => {
+    const { saida } = await rodar(GERADOR_CLAUDE, argumentosDoEscritor(pedido.tipo, GERADOR_MODELO ?? (await modelo())), opcoes).catch((erro: NodeJS.ErrnoException & { saida?: string; erros?: string }) => {
       if (erro.code === 'ENOENT') throw new ErroDoPedido('falhou', 'O Claude Code não foi encontrado neste computador, e é ele que escreve o roteiro.', COMO_ENTRAR);
       // Conta desconectada e limite de uso saem com erro, mas explicam na resposta.
       if (erro.saida?.trim().startsWith('{')) return { saida: erro.saida };
@@ -80,4 +83,14 @@ export const escritorClaude: Escritor = {
     if (!lido.success) throw new ErroDoPedido('falhou', `O roteiro veio fora do formato. ${z.prettifyError(lido.error).slice(0, 400)}`, 'Peça de novo com reescrever_roteiro.');
     return lido.data;
   },
-};
+  /** Só pergunta se há conta: não gasta nada do plano. Da resposta, que traz o e-mail da pessoa, só sai sim ou não. */
+  async testar(sinal) {
+    const { GERADOR_CLAUDE = 'claude' } = process.env;
+    const opcoes = { pasta: tmpdir(), sinal, ambiente: ambienteDoEscritor(process.env) };
+    const { saida } = await rodar(GERADOR_CLAUDE, ['auth', 'status'], opcoes).catch((erro: NodeJS.ErrnoException & { saida?: string }) => {
+      if (erro.code === 'ENOENT') throw new FalhaDaConexao('O Claude Code não está instalado neste computador.');
+      return { saida: erro.saida ?? '' };
+    });
+    if (!/"loggedIn":\s*true/.test(saida)) throw new FalhaDaConexao('Nenhuma conta entrou. Abra um terminal, escreva "claude" e entre na sua conta.');
+  },
+});

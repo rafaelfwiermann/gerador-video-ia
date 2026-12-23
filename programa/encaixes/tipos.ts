@@ -64,6 +64,8 @@ export interface PedidoDeRoteiro {
 export interface Escritor extends Peca {
   /** Devolve o roteiro já conferido pelo formato em modelo/roteiro.ts. */
   escrever(pedido: PedidoDeRoteiro, ctx: ContextoDoTrabalho): Promise<Roteiro>;
+  /** Diz se dá para usar agora, sem gastar nada. Lança FalhaDaConexao com o motivo. */
+  testar?(sinal: AbortSignal): Promise<void>;
 }
 
 export interface ImagemAchada {
@@ -79,6 +81,8 @@ export interface ImagemAchada {
 export interface BuscaDeImagens extends Peca {
   buscar(pedido: { texto: string; quantos: number }, sinal: AbortSignal): Promise<ImagemAchada[]>;
   baixar(imagem: ImagemAchada, ctx: ContextoDoTrabalho): Promise<{ arquivo: string }>;
+  /** Fala de verdade com uma fonte. Lança FalhaDaConexao com o motivo. */
+  testar?(fonte: string, sinal: AbortSignal): Promise<void>;
 }
 
 /** Tudo que o motor 3D precisa. Os instantes são segundos desde o começo da cena, já calculados a partir da voz. */

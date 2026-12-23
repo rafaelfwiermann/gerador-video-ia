@@ -6,6 +6,7 @@ import { createHash } from 'node:crypto';
 import { mkdir, open, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { setTimeout as esperar } from 'node:timers/promises';
+import { FalhaDaConexao as FalhaDaFonte } from '../ajustes/conexoes.ts';
 import { gravarInteiro, lerJson } from '../guarda/arquivos.ts';
 
 /** Identificação genérica de propósito: sem nome, e-mail, usuário ou endereço de ninguém. */
@@ -22,7 +23,7 @@ export interface Fonte {
   porMinuto: number;
 }
 
-export class FalhaDaFonte extends Error {}
+export { FalhaDaFonte };
 
 export type Buscador = (url: string, opcoes: RequestInit) => Promise<Response>;
 
@@ -54,11 +55,11 @@ export function criarRede({ pasta, buscador = fetch, agora = Date.now, pausa = 3
 
   async function podePedir(fonte: Fonte, sinal: AbortSignal) {
     const ate = (await lerEsperas())[fonte.id] ?? 0;
-    if (ate > agora()) throw new FalhaDaFonte(`${fonte.nome} pediu para esperar; volta em ${falta(ate - agora())}.`);
+    if (ate > agora()) throw new FalhaDaFonte(`${fonte.nome} pediu para esperar; volta em ${falta(ate - agora())}.`, true);
     const vezes = (recentes.get(fonte.id) ?? []).filter((t) => t > agora() - 60_000);
     if (vezes.length >= fonte.porMinuto) {
       const ms = (vezes[0] as number) + 60_000 - agora();
-      if (ms > MAIOR_ESPERA) throw new FalhaDaFonte(`Muitas buscas seguidas em ${fonte.nome}; volta em ${falta(ms)}.`);
+      if (ms > MAIOR_ESPERA) throw new FalhaDaFonte(`Muitas buscas seguidas em ${fonte.nome}; volta em ${falta(ms)}.`, true);
       await esperar(ms, undefined, { signal: sinal });
     }
     recentes.set(fonte.id, [...vezes, agora()]);
@@ -92,7 +93,7 @@ export function criarRede({ pasta, buscador = fetch, agora = Date.now, pausa = 3
         const pedido = r.headers.get('retry-after') ?? '';
         const segundos = /^\d+$/.test(pedido) ? Number(pedido) : (Date.parse(pedido) - agora()) / 1000;
         await mandarEsperar(fonte, Number.isFinite(segundos) ? segundos : 60);
-        throw new FalhaDaFonte(`${fonte.nome} está no limite e pediu para esperar.`);
+        throw new FalhaDaFonte(`${fonte.nome} está no limite e pediu para esperar.`, true);
       }
       if (!r.ok) {
         await r.body?.cancel();
@@ -125,12 +126,12 @@ export function criarRede({ pasta, buscador = fetch, agora = Date.now, pausa = 3
       fonte: Fonte,
       url: string,
       hosts: readonly string[],
-      { sinal, chave, conferir }: { sinal: AbortSignal; chave?: string | undefined; conferir: (corpo: unknown) => boolean },
+      { sinal, chave, conferir, deNovo = false }: { sinal: AbortSignal; chave?: string | undefined; conferir: (corpo: unknown) => boolean; deNovo?: boolean },
     ): Promise<unknown> {
       const guardada = join(pasta, 'buscas', `${createHash('sha256').update(url).digest('hex').slice(0, 24)}.json`);
       return naVez(fonte, async () => {
         const velha = (await lerJson(guardada).catch(() => null)) as { quando: number; corpo: unknown } | null;
-        if (velha && agora() - velha.quando < UM_DIA) return velha.corpo;
+        if (!deNovo && velha && agora() - velha.quando < UM_DIA) return velha.corpo;
         let corpo: unknown;
         let r: Response;
         // "Estou ocupada" chega como resposta normal: vale uma segunda tentativa depois de uma pausa.
@@ -146,7 +147,7 @@ export function criarRede({ pasta, buscador = fetch, agora = Date.now, pausa = 3
             throw new FalhaDaFonte(`${fonte.nome} mandou uma resposta ilegível.`);
           }
           if (conferir(corpo)) break;
-          if (tentativa > 0) throw new FalhaDaFonte(`${fonte.nome} está ocupada agora.`);
+          if (tentativa > 0) throw new FalhaDaFonte(`${fonte.nome} está ocupada agora.`, true);
           await esperar(pausa, undefined, { signal: sinal });
         }
         // Acabaram as buscas do dia (Openverse avisa no cabeçalho): guarda esta e não pede mais.
