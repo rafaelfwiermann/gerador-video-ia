@@ -2,7 +2,8 @@
 import * as z from 'zod';
 import { ErroDoPedido } from '../erros.ts';
 import { Video } from './esquema.ts';
-import { problemasDoHtml } from './html-seguro.ts';
+import { arquivosDoHtml, problemasDoHtml } from './html-seguro.ts';
+import { iguais } from './impressao.ts';
 import { posicoes, seguirPalavra, separar } from './palavras.ts';
 import { falas, ids, presos } from './percorrer.ts';
 
@@ -18,6 +19,7 @@ function problemasDeLigacao(video: Video): string[] {
   const pedeMidia = (id: string, tipo: string, onde: string) => {
     if (midias.get(id) !== tipo) erros.push(`${onde}: não existe ${tipo} com o id "${id}"`);
   };
+  const arquivos = new Set(video.midias.map((m) => m.arquivo));
   for (const { cena, fala } of falas(video)) {
     if (!personagens.has(fala.personagem)) erros.push(`cena ${cena.id}: não existe o personagem "${fala.personagem}"`);
   }
@@ -25,7 +27,11 @@ function problemasDeLigacao(video: Video): string[] {
     for (const e of cena.elementos) {
       if (e.tipo === 'foto') pedeMidia(e.midia, 'imagem', `cena ${cena.id}`);
       if (e.tipo === 'video') pedeMidia(e.midia, 'video', `cena ${cena.id}`);
-      if (e.tipo === 'html') erros.push(...problemasDoHtml(e.codigo).map((p) => `cena ${cena.id}, elemento ${e.id}: ${p}`));
+      if (e.tipo === 'html') {
+        const soltos = arquivosDoHtml(e.codigo).filter((a) => !arquivos.has(a));
+        const erradas = [...problemasDoHtml(e.codigo), ...soltos.map((a) => `"${a}" não é uma mídia deste vídeo; adicione antes, com a licença`)];
+        erros.push(...erradas.map((p) => `cena ${cena.id}, elemento ${e.id}: ${p}`));
+      }
     }
     for (const s of cena.sons) pedeMidia(s.midia, 'som', `cena ${cena.id}`);
     if (cena.tipo === 'historia_animada') {
@@ -64,26 +70,36 @@ function completarAncoras(video: Video): string[] {
   return erros;
 }
 
-/** Quem estava preso a uma fala que mudou de texto segue a mesma palavra. */
-export function seguirFalas(antes: Video, depois: Video): void {
+/**
+ * Quem estava preso a uma fala que mudou de texto segue a mesma palavra.
+ * `soIguais`: só quem tem a mesma âncora nos dois vídeos; no desfazer, as outras já voltaram ao texto antigo.
+ */
+export function seguirFalas(antes: Video, depois: Video, soIguais = false): void {
+  const velhas = new Map(presos(antes).map((p) => [`${p.id}/${p.campo}`, p.ancora]));
   const textos = new Map(falas(antes).map(({ fala }) => [fala.id, fala.texto]));
   for (const p of presos(depois)) {
     const { ancora } = p;
     if (ancora.em !== 'palavra' || ancora.indice === undefined) continue;
+    if (soIguais && !iguais(velhas.get(`${p.id}/${p.campo}`), ancora)) continue;
     const velho = textos.get(ancora.fala);
     const novo = p.cena.falas.find((f) => f.id === ancora.fala)?.texto;
     if (velho !== undefined && novo !== undefined && velho !== novo) p.trocar(seguirPalavra(velho, novo, ancora));
   }
 }
 
-export function validar(bruto: unknown): Video {
+const recusar = (erros: string[]) =>
+  new ErroDoPedido('invalido', erros.join('\n'), 'Corrija os pontos acima e envie de novo. Nada foi salvo.', { problemas: erros });
+
+/** Só a forma dos dados. Vem antes de qualquer passo que anda pelas peças, para um campo torto virar um aviso claro. */
+export function conferirForma(bruto: unknown): Video {
   const lido = Video.safeParse(bruto);
-  const erros = lido.success ? [] : [z.prettifyError(lido.error)];
-  if (lido.success) erros.push(...completarAncoras(lido.data), ...problemasDeLigacao(lido.data));
-  if (!lido.success || erros.length) {
-    throw new ErroDoPedido('invalido', erros.join('\n'), 'Corrija os pontos acima e envie de novo. Nada foi salvo.', {
-      problemas: erros,
-    });
-  }
+  if (!lido.success) throw recusar([z.prettifyError(lido.error)]);
   return lido.data;
+}
+
+export function validar(bruto: unknown): Video {
+  const video = conferirForma(bruto);
+  const erros = [...completarAncoras(video), ...problemasDeLigacao(video)];
+  if (erros.length) throw recusar(erros);
+  return video;
 }
