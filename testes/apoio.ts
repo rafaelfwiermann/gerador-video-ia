@@ -1,12 +1,19 @@
-import { mkdtemp, rm } from 'node:fs/promises';
+import assert from 'node:assert/strict';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { TestContext } from 'node:test';
+import { imagensDeMentira, palavrasDeMentira, vozDeMentira } from '../programa/encaixes/mentira.ts';
+import type { Encaixes } from '../programa/encaixes/tipos.ts';
+import { ErroDoPedido } from '../programa/erros.ts';
+import { Fila, type Trabalho } from '../programa/fila.ts';
 import { Guarda, type VideoNovo } from '../programa/guarda/guarda.ts';
 import type { Gravacao, Video } from '../programa/modelo/esquema.ts';
 import { impressao, pedidoDeVoz } from '../programa/modelo/impressao.ts';
 import { separar } from '../programa/modelo/palavras.ts';
 import { falas } from '../programa/modelo/percorrer.ts';
+import { executar } from '../programa/operacoes/index.ts';
+import type { Contexto, Programa } from '../programa/operacoes/tipos.ts';
 
 export async function pastaTemporaria(t: TestContext): Promise<string> {
   const pasta = await mkdtemp(join(tmpdir(), 'gerador-'));
@@ -55,3 +62,53 @@ export function gravar(video: Video, falaId: string, passo: number): void {
   };
   fala.gravacao = gravacao;
 }
+
+/* ---------- programa inteiro, com peças de teste que se passam por reais ---------- */
+
+const escrever = async (pasta: string, nome: string, bytes: Uint8Array) => {
+  const arquivo = join(pasta, nome);
+  await writeFile(arquivo, bytes);
+  return { arquivo };
+};
+
+export function encaixesDeTeste(mudar: Partial<Encaixes> = {}): Encaixes {
+  return {
+    voz: { ...vozDeMentira, nome: 'voz séria', deMentira: false },
+    palavras: { ...palavrasDeMentira, deMentira: false },
+    imagens: imagensDeMentira,
+    motor3d: {
+      nome: '3D sério',
+      deMentira: false,
+      animar: async (pedido, ctx) => ({
+        ...(await escrever(ctx.pasta, 'b.mp4', Buffer.from(`\0\0\0\x18ftypisom${JSON.stringify(pedido)}`, 'latin1'))),
+        duracao: pedido.duracao,
+      }),
+    },
+    exportador: null,
+    ...mudar,
+  };
+}
+
+export async function programaDeTeste(t: TestContext, encaixes = encaixesDeTeste()) {
+  const programa: Programa = { guarda: await guardaTemporaria(t), fila: new Fila(), encaixes };
+  t.after(() => programa.fila.encerrar());
+  const como = (autor: Contexto['autor']) => (nome: string, entrada: Record<string, unknown> = {}) =>
+    executar({ ...programa, autor }, nome, entrada);
+  const ia = como('ia');
+  const gerar = async (video: string, oQue: string) => {
+    const { dados } = await ia('gerar', { video, oQue });
+    const { id } = dados['trabalho'] as Trabalho;
+    const fim = await programa.fila.esperar(id, 20_000);
+    if (fim.estado !== 'pronto') throw new Error(`${oQue}: ${fim.estado} ${fim.erro}`);
+    return fim;
+  };
+  return { ...programa, ia, pessoa: como('pessoa'), gerar };
+}
+
+export const recusa = (codigo: string, trecho?: RegExp) => (e: unknown) => {
+  assert.ok(e instanceof ErroDoPedido, String(e));
+  assert.equal(e.codigo, codigo, e.message);
+  assert.ok(e.proximo.length > 5, 'falta o próximo passo');
+  if (trecho) assert.match(e.message, trecho);
+  return true;
+};
