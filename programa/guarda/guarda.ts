@@ -170,7 +170,7 @@ export class Guarda {
     });
   }
 
-  async #aplicar(antes: Video, { autor, descricao }: Omit<Pedido, 'versaoLida'>, mudar: (v: Video) => void): Promise<Video> {
+  async #aplicar(antes: Video, { autor, descricao, exata = false }: Omit<Pedido, 'versaoLida'>, mudar: (v: Video) => void): Promise<Video> {
     const mexido = structuredClone(antes);
     mudar(mexido);
     mexido.id = antes.id;
@@ -178,7 +178,8 @@ export class Guarda {
     const rascunho = conferirForma(mexido);
     seguirFalas(antes, rascunho);
     const depois = validar(rascunho);
-    await aproveitarProntas(this.pasta(antes.id), depois);
+    // Quem aprova viu exatamente esta versão: voz ou desenho pronto depois não pode entrar junto com a aprovação.
+    if (!exata) await aproveitarProntas(this.pasta(antes.id), depois);
     const passos = diferenca(antes, depois);
     if (!passos.length) return antes;
     await this.#gravar(depois, { autor, descricao, passos, desfez: null });
