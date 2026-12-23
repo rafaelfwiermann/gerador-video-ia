@@ -10,6 +10,7 @@ import { Video } from '../modelo/esquema.ts';
 import { linhaDoTempo } from '../modelo/tempo.ts';
 import { conferirForma, seguirFalas, validar } from '../modelo/validar.ts';
 import { gravarInteiro, lerJson } from './arquivos.ts';
+import { aproveitarProntas } from './prontas.ts';
 
 export type Autor = 'pessoa' | 'ia' | 'programa';
 
@@ -44,6 +45,8 @@ export interface Pedido {
   versaoLida: number;
   autor: Autor;
   descricao: string;
+  /** Recusa até quando só o programa gravou voz ou desenho. Para aprovar: ninguém aprova o que não ouviu. */
+  exata?: boolean;
 }
 /** O que precisa vir de fora para nascer um vídeo; o resto tem valor padrão. */
 export type VideoNovo = Omit<z.input<typeof Video>, 'id' | 'versao' | 'esquema'>;
@@ -52,8 +55,6 @@ export type EmConflito = 'avisar' | 'manter_posteriores';
 /** Igual ao video.json, gravada logo depois dele. Só é lida se ele estiver ilegível. */
 const COPIA = 'video.copia.json';
 const ID = /^[a-z0-9][a-z0-9-]{0,47}$/;
-
-export const novoId = (prefixo: string): string => `${prefixo}-${randomBytes(4).toString('hex')}`;
 
 const apelido = (titulo: string) =>
   titulo
@@ -149,7 +150,7 @@ export class Guarda {
   alterar(id: string, pedido: Pedido, mudar: (video: Video) => void): Promise<Video> {
     return this.#emOrdem(id, async () => {
       const antes = await this.ler(id);
-      await this.#conferirVersao(antes, pedido.versaoLida);
+      await this.#conferirVersao(antes, pedido);
       return this.#aplicar(antes, pedido, mudar);
     });
   }
@@ -169,7 +170,7 @@ export class Guarda {
     });
   }
 
-  async #aplicar(antes: Video, { autor, descricao }: Omit<Pedido, 'versaoLida'>, mudar: (v: Video) => void): Promise<Video> {
+  async #aplicar(antes: Video, { autor, descricao, exata = false }: Omit<Pedido, 'versaoLida'>, mudar: (v: Video) => void): Promise<Video> {
     const mexido = structuredClone(antes);
     mudar(mexido);
     mexido.id = antes.id;
@@ -177,6 +178,8 @@ export class Guarda {
     const rascunho = conferirForma(mexido);
     seguirFalas(antes, rascunho);
     const depois = validar(rascunho);
+    // Quem aprova viu exatamente esta versão: voz ou desenho pronto depois não pode entrar junto com a aprovação.
+    if (!exata) await aproveitarProntas(this.pasta(antes.id), depois);
     const passos = diferenca(antes, depois);
     if (!passos.length) return antes;
     await this.#gravar(depois, { autor, descricao, passos, desfez: null });
@@ -211,7 +214,7 @@ export class Guarda {
   ): Promise<{ video: Video; avisos: string[] }> {
     return this.#emOrdem(id, async () => {
       const hoje = await this.ler(id);
-      await this.#conferirVersao(hoje, pedido.versaoLida);
+      await this.#conferirVersao(hoje, pedido);
       const todas = await this.#mudancas(id);
       const mudanca = todas.find((m) => m.versao === alvo);
       if (!mudanca) throw naoDa(`Não existe a mudança ${alvo} neste vídeo.`);
@@ -250,6 +253,7 @@ export class Guarda {
           dados,
         );
       }
+      await aproveitarProntas(this.pasta(id), depois);
       const passos = diferenca(hoje, depois);
       if (!passos.length) throw naoDa('Esta mudança já não tem efeito no vídeo de hoje.');
       const jaPerdidas = perdidas(hoje);
@@ -277,9 +281,12 @@ export class Guarda {
     });
   }
 
-  async #conferirVersao(video: Video, lida: number): Promise<void> {
+  async #conferirVersao(video: Video, { versaoLida: lida, exata = false }: Pick<Pedido, 'versaoLida' | 'exata'>): Promise<void> {
     if (video.versao === lida) return;
     const novas = (await this.#mudancas(video.id)).filter((m) => m.versao > lida);
+    // Voz e desenho que ficaram prontos não mudam nada do que alguém escreveu. Faltando um registro, não dá para saber.
+    const soDoPrograma = novas.length === video.versao - lida && novas.every((m) => m.autor === 'programa' && soProducao(m.passos));
+    if (!exata && novas.length > 0 && soDoPrograma) return;
     throw new ErroDoPedido(
       'versao_velha',
       `Você leu a versão ${lida}, mas o vídeo já está na ${video.versao}. Nada foi mudado.`,

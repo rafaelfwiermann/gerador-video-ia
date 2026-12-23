@@ -54,6 +54,7 @@ html, body { margin: 0; overflow: hidden; background: #000; }
 .comparar > div { display: grid; gap: 4.5cqmin; font-size: calc(var(--tam) * 5.8cqmin); } .barra { display: grid; grid-template-columns: 1fr auto; gap: 1.4cqmin 3cqmin; align-items: baseline; } .trilho { grid-column: 1/-1; grid-row: 2; height: 7cqmin; background: rgb(255 255 255 / .2); } .trilho i { display: block; height: 100%; background: #f4efe0; transform-origin: left; } .barra:nth-child(2n) i { background: var(--tema-c); } .val { font-size: .85em; text-align: right; }
 .com-fundo > div > span { background: rgb(14 20 19 / .82); box-decoration-break: clone; -webkit-box-decoration-break: clone; padding: .06em .22em; }
 .falta { display: grid; place-content: center; gap: 3cqmin; padding: 8cqmin; background: #24313a; font: 500 4.6cqmin/1.3 Archivo; } .falta b { font-size: 1.3em; } .falta ol { margin: 0; padding-left: 1.2em; }
+.antigo { position: absolute; top: 3cqmin; right: 3cqmin; padding: 1cqmin 2cqmin; background: #17201d; color: #ffe08a; font: 600 3.4cqmin/1.2 Archivo; }
 
 .st-documentario .foto::after { content: ""; position: absolute; inset: 0; background: linear-gradient(0deg, rgb(8 12 12 / .82), rgb(8 12 12 / .12) 58%, rgb(8 12 12 / .3)); }
 .st-documentario .forte .foto::after { background: rgb(8 14 13 / .58); } .st-documentario .texto { text-shadow: 0 .02em .3em #0007; } .st-documentario .chapeu, .st-documentario .topico { font-family: Archivo; font-weight: 600; } .st-documentario .chapeu > div { padding-left: .7em; border-left: .22em solid var(--tema-c); }
