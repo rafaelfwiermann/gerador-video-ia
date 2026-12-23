@@ -21,18 +21,24 @@ export function abrirHistorico(dono) {
   mudancas.forEach((m, i) => {
     const [classe, nome] = QUEM[m.autor];
     const texto = frase(m, atual, mudancas);
-    const servem = volta ? i > 0 : m.daParaDesfazer;
+    const daParaVoltar = volta && i > 0;
     const b = botao(
       `hist${i === 0 ? ' aqui' : ''}${m.desfeita ? ' futuro' : ''}`,
       `<span class="quem ${classe}">${nome}</span><span>${esc(texto)}${m.desfeita ? ' <small>(desfeita)</small>' : ''}</span><time>${hora(m.quando)}</time>`,
       async () => {
         fecharJanelinha();
-        if (volta) {
-          const certeza = await perguntar('Voltar o vídeo até aqui?', `Tudo o que veio depois de “${texto}” é desfeito. Dá para refazer.`, [
-            { nome: 'Cancelar', valor: false },
-            { nome: 'Voltar até aqui', valor: true, principal: true },
-          ]);
-          if (!certeza) return;
+        if (daParaVoltar) {
+          const saidas = [
+            { nome: 'Cancelar', valor: null },
+            { nome: 'Voltar até aqui', valor: 'voltar', principal: !m.daParaDesfazer },
+            ...(m.daParaDesfazer ? [{ nome: 'Desfazer só esta', valor: 'so-esta', principal: true }] : []),
+          ];
+          const escolha = await perguntar(texto, 'Desfazer só esta mantém o que veio depois. Voltar até aqui tira tudo o que veio depois. Nos dois casos dá para voltar atrás.', saidas);
+          if (escolha === null) return;
+          if (escolha === 'so-esta') {
+            if (await desfazerMudanca(m.versao)) recado('Só essa mudança foi desfeita.', 'Desfazer', desfazer);
+            return;
+          }
           const r = await mudar('voltar_para', { mudanca: m.versao });
           if (r.ok) recado('O vídeo voltou até ali.', 'Desfazer', desfazer);
           else recado(r.erro.mensagem);
@@ -41,9 +47,9 @@ export function abrirHistorico(dono) {
         if (await desfazerMudanca(m.versao)) recado('Só essa mudança foi desfeita.', 'Desfazer', desfazer);
       },
     );
-    b.disabled = !servem;
+    b.disabled = !daParaVoltar && !m.daParaDesfazer;
     lista.append(b);
   });
-  no.append(lista, el('p', 'dica', volta ? 'Clique em um ponto para voltar o vídeo até ele.' : 'Clique em uma mudança para desfazer só ela. As outras ficam.'));
+  no.append(lista, el('p', 'dica', volta ? 'Clique em uma mudança para desfazer só ela ou voltar o vídeo até ali.' : 'Clique em uma mudança para desfazer só ela. As outras ficam.'));
   abrirJanelinha(dono, no, { classe: 'pop-hist', nome: 'O que mudou' });
 }
