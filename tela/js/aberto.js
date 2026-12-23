@@ -19,19 +19,22 @@ export let atual = null;
 let pedidoAberto = 0;
 let lendo = null;
 
-/* O que os avisos já contaram, com a ordem de chegada. Uma leitura demora, e um trabalho pode terminar no meio dela. */
-let chegada = 0;
-const avisados = new Map();
+/** A última versão avisada de cada vídeo, para quem está abrindo não ficar com uma velha. */
 const versoes = new Map();
-function comOsAvisos(lista, id, desde) {
-  const novos = [...avisados.values()].filter((a) => a.ordem > desde && a.t.video === id).map((a) => a.t);
-  return [...lista.filter((t) => !novos.some((n) => n.id === t.id)), ...novos];
+/**
+ * O último aviso de cada trabalho. Uma leitura demora; se um trabalho termina no meio dela, a lista lida ainda diz
+ * "fazendo", e a tela ficaria presa em "gravando". Trabalho terminado não volta a andar, então o fim sempre vale.
+ */
+const avisados = new Map();
+const acabou = (t) => t !== undefined && !['esperando', 'fazendo'].includes(t.estado);
+function comAvisos(id, lidos) {
+  const novos = [...avisados.values()].filter((t) => t.video === id && !lidos.some((x) => x.id === t.id));
+  return [...lidos.map((t) => (acabou(avisados.get(t.id)) ? avisados.get(t.id) : t)), ...novos];
 }
 
 async function ler(id) {
   // As leituras são separadas; se o vídeo mudar no meio, as versões não batem e lê de novo.
   for (let vez = 0; vez < 6; vez++) {
-    const desde = chegada;
     const [video, linha, historico, trabalhos] = await Promise.all([
       pedir('ler_video', { video: id, completo: true }),
       pedir('linha_do_tempo', { video: id }),
@@ -52,7 +55,7 @@ async function ler(id) {
         linha: linha.dados,
         historico: historico.dados,
         proximo: video.proximo,
-        trabalhos: comOsAvisos(trabalhos.ok ? trabalhos.dados.trabalhos : [], id, desde),
+        trabalhos: comAvisos(id, trabalhos.ok ? trabalhos.dados.trabalhos : []),
         montado,
       },
     };
@@ -104,8 +107,7 @@ ouvir('video', ({ video, versao }) => {
 /** O andamento da fila não muda o vídeo: só atualiza a lista de trabalhos. */
 ouvir('trabalho', (t) => {
   if (t.tipo === 'quadros' || t.tipo === 'imagem') return;
-  avisados.delete(t.id);
-  avisados.set(t.id, { t, ordem: ++chegada });
+  avisados.set(t.id, t);
   if (avisados.size > 200) avisados.delete(avisados.keys().next().value);
   if (!atual || atual.id !== t.video) return;
   const outros = atual.trabalhos.filter((x) => x.id !== t.id);
