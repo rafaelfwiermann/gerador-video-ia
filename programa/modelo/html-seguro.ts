@@ -11,6 +11,9 @@ const ETIQUETAS = new Set(
 
 const enderecoLocal = (valor: string) => /^midia\/[A-Za-z0-9._/-]+$/.test(valor) && !valor.includes('..');
 
+/** Arquivos de midia/ que o código usa. Vale para src e para url() do CSS. */
+export const arquivosDoHtml = (codigo: string): string[] => [...new Set(codigo.match(/(?<![\w/.-])midia\/[A-Za-z0-9._/-]+/g) ?? [])];
+
 export function problemasDoHtml(codigo: string): string[] {
   const erros = new Set<string>();
   // Sem comentários e sem barra invertida, não há como esconder um nome proibido.
