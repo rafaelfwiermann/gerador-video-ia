@@ -43,8 +43,9 @@ export async function ate(pagina: Page, condicao: string, oQue: string, ms = 15_
 
 /** Troca todo o texto de um campo, digitando. */
 export async function digitar(pagina: Page, seletor: string, texto: string): Promise<void> {
-  await pagina.waitForSelector(seletor);
-  await pagina.focus(seletor);
+  // Achar e focar de uma vez só: a página pode se redesenhar entre um e outro.
+  const focar = `(() => { const c = document.querySelector(${JSON.stringify(seletor)}); c?.focus(); return c !== null && document.activeElement === c; })()`;
+  await ate(pagina, focar, `focar ${seletor}`);
   await pagina.keyboard.down('Control');
   await pagina.keyboard.press('a');
   await pagina.keyboard.up('Control');
