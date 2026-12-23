@@ -34,6 +34,12 @@ export function nomeDaAncora(a) {
   return a.ponto === 'fim' ? 'no fim da cena' : 'no começo da cena';
 }
 
+/** "Som: sino" vira "Sino". */
+export function nomeDoSom(nome) {
+  const limpo = nome.replace(/^Som: /, '');
+  return limpo.charAt(0).toUpperCase() + limpo.slice(1);
+}
+
 /** Nome que a pessoa reconhece para qualquer peça da cena. */
 export function nomeDaPeca(peca, midias = []) {
   const midia = () => midias.find((m) => m.id === peca.midia)?.nome.replace(/^Som: /, '');

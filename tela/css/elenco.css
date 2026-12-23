@@ -1,0 +1,11 @@
+/* História animada na tela real: o que muda em relação ao protótipo. */
+.retrato.inicial { display: grid; place-items: center; font-weight: 750; font-size: 19px; color: var(--tx); background: color-mix(in oklab, var(--roupa, var(--alto)) 55%, var(--visor)); }
+.acao { min-width: 0; } .acao-h { grid-template-columns: 44px minmax(0, 1fr) auto; } .acao-n span { overflow-wrap: anywhere; }
+.acao-p { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.expressoes { display: flex; flex-wrap: wrap; gap: 6px; } .expressoes button { min-height: 30px; padding: 0 10px; border-radius: 15px; border: 1px solid var(--borda2); font-size: 14px; } .expressoes button:hover { background: var(--alto); } .expressoes .on { background: var(--lapis); border-color: var(--lapis); color: var(--tinta); font-weight: 650; }
+.mais-campos summary { cursor: pointer; font-size: 14px; color: var(--tx2); padding: 4px 0; }
+.pers-h { grid-template-columns: 56px minmax(0, 1fr); } .pers-foto .retrato, .pers .retrato { width: 56px; height: 56px; font-size: 24px; }
+.pers .escolha { grid-template-columns: 74px minmax(0, 1fr); } .pers .cor { width: 25px; height: 25px; }
+.aviso-refaz .bt { justify-self: start; margin-top: 6px; }
+.refaz-bt.falhou { background: var(--atencao); }
+.pop-refaz .hist { grid-template-columns: 24px minmax(0, 1fr) auto; } .pop-refaz .c-ac { margin-top: 6px; }

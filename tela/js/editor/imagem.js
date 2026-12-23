@@ -249,7 +249,12 @@ export function imagem(visor, caixa) {
     if (!alca && !area) {
       if (e.target.closest('#barra-el, button')) return;
       if (ed.previa.tocando) ed.previa.parar();
-      else if (ed.sel) selecionar(null);
+      else {
+        // O desenho animado é a cena inteira: clicar nele escolhe a cena.
+        const cena = e.target.closest('#caixa') && vista.cena && cenaPorId(vista.cena);
+        if (cena?.animacao) selecionar({ tipo: 'cena', cena: cena.id, id: cena.id });
+        else if (ed.sel) selecionar(null);
+      }
       return;
     }
     e.preventDefault();

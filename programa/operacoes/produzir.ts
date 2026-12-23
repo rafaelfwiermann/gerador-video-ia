@@ -7,8 +7,10 @@ import type { Trabalho } from '../fila.ts';
 import { aprovacoes, aprovar, retirarAprovacao, type Aprovavel } from '../guarda/aprovacao.ts';
 import { caminhoSeguro } from '../guarda/caminhos.ts';
 import { copiarParaMidia } from '../guarda/midias.ts';
-import { Licenca, Midia, type Video } from '../modelo/esquema.ts';
+import { Licenca, Midia, TAMANHOS, type Video } from '../modelo/esquema.ts';
 import { impressao } from '../modelo/impressao.ts';
+import { linhaDoTempo } from '../modelo/tempo.ts';
+import { montarHtml } from '../montagem/html.ts';
 import { prepararMontagem } from '../montagem/pasta.ts';
 import { duracaoDoWav } from '../som.ts';
 import { arquivosTrocados, problemas, type Problema } from '../verificacao.ts';
@@ -49,8 +51,12 @@ async function gerarMp4(ctx: Contexto, video: Video): Promise<Pedida> {
     await conferirParaMp4(ctx, hoje);
     const montagem = join(trabalho.pasta, 'montagem');
     await prepararMontagem(ctx.guarda, hoje, montagem);
-    const { arquivo } = await exportador.exportar({ montagem }, trabalho);
+    const { html } = montarHtml(hoje);
+    const pedido = { montagem, ...TAMANHOS[hoje.formato], quadros: linhaDoTempo(hoje).quadros, temSom: html.includes('<audio ') };
+    const { arquivo } = await exportador.exportar(pedido, trabalho);
     trabalho.sinal.throwIfAborted();
+    // Gerar leva minutos, e a pessoa pode ter voltado atrás nesse tempo.
+    await conferirAprovacao(ctx, hoje);
     const nome = `exportados/${hoje.id}-v${hoje.versao}.mp4`;
     const destino = join(ctx.guarda.pasta(hoje.id), nome);
     await mkdir(dirname(destino), { recursive: true });
@@ -71,6 +77,9 @@ const lembrar = (video: string, imagem: ImagemAchada): string => {
 };
 
 export const proximoDoTrabalho = async (ctx: Contexto, t: Trabalho): Promise<string> => {
+  if (t.estado === 'pronto' && t.tipo === 'mp4') {
+    return `O MP4 está pronto: ${String(t.resultado?.['arquivo'])}, na pasta do vídeo. Baixe também os créditos (exportar_creditos) para a descrição.`;
+  }
   if (t.estado === 'pronto') return proximoPasso(ctx, await ctx.guarda.ler(t.video));
   if (t.estado === 'falhou') return 'Leia o erro, corrija e peça de novo. O que já ficou pronto é aproveitado.';
   if (t.estado === 'cancelado') return 'Foi cancelado. Peça de novo quando quiser.';

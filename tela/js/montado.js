@@ -16,7 +16,8 @@ function lerCena(secao, blocos, casa, cabeca, raiz, formato) {
     if (!no.classList.contains('veu')) no.style.animation = '';
   }
   secao.style.animation = '';
-  const filme = bloco ? `<video class="bloco" muted preload="metadata" src="${esc(bloco.arquivo)}#t=${(bloco.duracao * 0.6).toFixed(2)}"></video>` : '';
+  // O filme vira uma foto na hora de desenhar: em página sem script, o navegador põe os controles por cima do vídeo.
+  const filme = bloco ? `<img class="bloco" alt="" src="quadro:${esc(casa + bloco.arquivo)}#${(bloco.duracao * 0.6).toFixed(2)}">` : '';
   const { largura, altura } = FORMATOS[formato];
   // Página presa de verdade: sem script, sem internet, só os arquivos deste vídeo.
   return `<!doctype html><html><head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src ${casa} data:; media-src ${casa}; font-src ${casa}; style-src 'unsafe-inline'"><base href="${casa}">${cabeca}<style>*, *::before, *::after { animation-duration: 1ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; }</style></head><body><div id="root" class="${raiz.className}" style="${esc(raiz.getAttribute('style'))};width:${largura}px;height:${altura}px">${filme}${secao.outerHTML}</div></body></html>`;
@@ -44,8 +45,10 @@ export async function lerMontado(video, formato) {
     ...peca(a),
     volume: numero(a, 'data-volume'),
     trilha: numero(a, 'data-track-index'),
+    corte: numero(a, 'data-media-start'),
   }));
-  return { cenas, sons };
+  const legendas = [...raiz.querySelectorAll('p.legenda')].map((p) => ({ ...peca(p), texto: p.textContent }));
+  return { cenas, sons, legendas };
 }
 
 /* ---------- miniaturas ---------- */
@@ -61,20 +64,71 @@ const perto = new IntersectionObserver(
     for (const { target, isIntersecting } of vistas) {
       if (!isIntersecting) continue;
       perto.unobserve(target);
-      desenhar(target);
+      void desenhar(target);
     }
   },
   { rootMargin: '200px 400px' },
 );
 const codigos = new WeakMap();
 
-function desenhar(no) {
+/** Uma foto do filme em um instante. O nome do arquivo sai do conteúdo, então cada uma é tirada uma vez só. */
+const fotos = new Map();
+let vez = Promise.resolve();
+function fotografar(endereco, instante) {
+  const chave = `${endereco}#${instante}`;
+  if (!fotos.has(chave)) {
+    // Uma de cada vez: abrir vários filmes juntos travaria a tela.
+    vez = vez.then(() => tirarFoto(endereco, instante)).catch(() => '');
+    fotos.set(chave, vez);
+    if (fotos.size > 400) fotos.delete(fotos.keys().next().value);
+  }
+  return fotos.get(chave);
+}
+function tirarFoto(endereco, instante) {
+  return new Promise((ok) => {
+    const filme = el('video');
+    const fim = (foto) => {
+      clearTimeout(limite);
+      filme.removeAttribute('src');
+      filme.load();
+      ok(foto);
+    };
+    const limite = setTimeout(fim, 5000, '');
+    filme.muted = true;
+    filme.preload = 'auto';
+    filme.addEventListener('error', () => filme.hasAttribute('src') && fim(''));
+    filme.addEventListener('loadedmetadata', () => (filme.currentTime = Math.min(instante, filme.duration || 0)), { once: true });
+    filme.addEventListener(
+      'seeked',
+      () => {
+        const tela = el('canvas');
+        tela.width = 320;
+        tela.height = Math.round((320 * filme.videoHeight) / filme.videoWidth);
+        tela.getContext('2d').drawImage(filme, 0, 0, tela.width, tela.height);
+        fim(tela.toDataURL('image/jpeg', 0.75));
+      },
+      { once: true },
+    );
+    filme.src = endereco;
+  });
+}
+const FILME = /src="quadro:([^"#]+)#([\d.]+)"/;
+
+async function desenhar(no) {
+  let codigo = codigos.get(no);
+  const filme = FILME.exec(codigo);
+  if (filme) {
+    const foto = await fotografar(filme[1], Number(filme[2]));
+    // A cena pode ter mudado enquanto a foto era tirada.
+    if (codigos.get(no) !== codigo) return;
+    codigo = codigo.replace(FILME, `src="${foto}"`);
+  }
   const { largura, altura } = no.dataset;
   const quadro = el('iframe');
   quadro.setAttribute('sandbox', '');
   quadro.tabIndex = -1;
   quadro.style.cssText = `width:${largura}px;height:${altura}px;transform:scale(var(--k, .07))`;
-  quadro.srcdoc = codigos.get(no);
+  quadro.srcdoc = codigo;
   // A antiga só sai quando a nova chega, para não piscar.
   quadro.addEventListener('load', () => no.replaceChildren(quadro), { once: true });
   no.append(quadro);

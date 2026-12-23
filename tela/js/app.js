@@ -5,16 +5,23 @@ import { fecharJanelinha } from './avisos.js';
 import { conectar } from './servidor.js';
 import { definirMenu } from './topo.js';
 import { telaAjustes } from './telas/ajustes.js';
+import { telaAndamento } from './telas/andamento.js';
+import { telaCriar } from './telas/criar.js';
 import { telaEditor } from './telas/editor.js';
 import { telaMeus } from './telas/meus.js';
 
-definirMenu([{ id: 'meus', nome: 'Meus vídeos', endereco: '#/meus' }]);
+definirMenu([
+  { id: 'criar', nome: 'Criar', endereco: '#/criar' },
+  { id: 'meus', nome: 'Meus vídeos', endereco: '#/meus' },
+]);
 
 /** Cada tela recebe o lugar onde se desenha e devolve (ou não) o que fazer ao sair. */
 const ROTAS = [
   [/^#\/video\/([\w-]+)$/, 'editor', telaEditor],
+  [/^#\/andamento\/([\w-]+)$/, 'andamento', telaAndamento],
   [/^#\/configuracoes$/, 'ajustes', telaAjustes],
-  [/^/, 'meus', telaMeus],
+  [/^#\/meus$/, 'meus', telaMeus],
+  [/^/, 'criar', telaCriar],
 ];
 
 let sair = null;

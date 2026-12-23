@@ -229,6 +229,16 @@ Cada conexão vem assim:
 - **Placa de vídeo:** sem memória livre, o trabalho espera até 15 minutos e avisa.
 - `GERADOR_PYTHON` usa outro Python que já tenha as peças.
 
+## MP4 final (já ligado)
+
+`gerar` com `oQue: "mp4"` só começa com a aprovação da pessoa para aquela versão exata, e confere tudo de novo quando sai da fila. O arquivo fica em `exportados/ID-vVERSAO.mp4`, dentro da pasta do vídeo: 1920 × 1080 (ou em pé, ou quadrado), 30 quadros por segundo, H.264 e AAC.
+
+- **Volume:** vai para −14 LUFS, com pico abaixo de −1 dB. O equilíbrio entre voz, música e efeitos não muda.
+- **Conferência:** se o arquivo sair com quadros a menos, outro tamanho ou sem som, ele não é entregue, e o erro diz o motivo.
+- **Tempo:** nos testes, 12 s de vídeo levaram 85 s, com o computador em uso.
+- **Teste de verdade:** `npm run testes:mp4` (cerca de um minuto) exporta duas vezes um vídeo do próprio teste e compara quadro a quadro. Ele não roda no GitHub.
+- Enquanto a voz for a de teste, nenhum vídeo pode ser aprovado, então nenhum MP4 sai pela tela.
+
 ## O que ainda é de mentira
 
 Os formatos estão em `programa/encaixes/tipos.ts`. Ligar uma peça real é escrever um objeto com aquele formato e trocar uma linha em `programa/encaixes/index.ts`.
@@ -237,7 +247,6 @@ Os formatos estão em `programa/encaixes/tipos.ts`. Ligar uma peça real é escr
 |---|---|---|
 | Voz | apitos | texto, jeito, voz e velocidade; devolve um WAV |
 | Instante das palavras | conta de letras | o WAV e as palavras; devolve início e fim de cada uma, na mesma ordem |
-| MP4 final | desligado | a pasta montada; devolve o MP4 |
 
 Voz ou animação feita por peça de mentira impede a aprovação do vídeo.
 

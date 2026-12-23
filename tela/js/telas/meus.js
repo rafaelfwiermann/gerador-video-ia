@@ -11,6 +11,8 @@ const EXEMPLOS = [
   ['de_onde_vem_a_chuva', 'De onde vem a chuva', 'imagens reais'],
 ];
 const abrir = (id) => (location.hash = `#/video/${id}`);
+/** Vídeo sem cenas, ou ainda sendo feito, abre no andamento. */
+const abrirVideo = (v) => (location.hash = v.fazendo || !v.cenas ? `#/andamento/${v.video}` : `#/video/${v.video}`);
 
 function situacao(v, fazendo) {
   if (fazendo) return ['s-fazendo', 'Sendo feito'];
@@ -50,7 +52,10 @@ export async function telaMeus(lugar) {
     abrirJanelinha(exemplo, no, { nome: 'Exemplos' });
   });
   exemplo.setAttribute('aria-haspopup', 'dialog');
-  if (existe('criar_exemplo')) $('#m-novo', lugar).append(exemplo);
+  const novo = $('#m-novo', lugar);
+  novo.className = 'c-ac';
+  if (existe('criar_exemplo')) novo.append(exemplo);
+  novo.append(botao('bt bt-1', `${ico('mais', 18)}Criar vídeo`, () => (location.hash = '#/criar')));
 
   async function ler() {
     const r = await pedir('listar_videos');
@@ -83,7 +88,8 @@ export async function telaMeus(lugar) {
   function tira(v) {
     const chave = `${v.video}/${v.versao}`;
     if (tiras.has(chave)) return tiras.get(chave);
-    const rolo = botao('fita-rolo', '', () => abrir(v.video));
+    // A tira é reaproveitada entre leituras: pergunta na hora em que pé o vídeo está.
+    const rolo = botao('fita-rolo', '', () => abrirVideo(videos.find((x) => x.video === v.video) ?? v));
     rolo.setAttribute('aria-label', `Abrir ${v.titulo}`);
     tiras.set(chave, rolo);
     if (!v.cenas) {
@@ -208,7 +214,7 @@ export async function telaMeus(lugar) {
     const acoes = el('div', 'c-ac');
     const mais = botao('bt-ico', ico('pontos'), () => maisAcoes(v, mais, $('h2', info)), `Mais ações para ${v.titulo}`);
     mais.setAttribute('aria-haspopup', 'dialog');
-    acoes.append(botao('bt', 'Abrir', () => abrir(v.video)), mais);
+    acoes.append(botao('bt', v.fazendo ? 'Ver andamento' : 'Abrir', () => abrirVideo(v)), mais);
     info.append(acoes);
     no.append(tira(v), info);
     return no;
@@ -222,7 +228,7 @@ export async function telaMeus(lugar) {
     const nos = comProblema.map(({ video, motivo }) => el('article', 'com-problema', `<h2>Um vídeo não abriu: ${esc(video)}</h2><p>${esc(motivo)}</p><p>Não apague a pasta dele. Mostre este aviso à IA.</p>`));
     nos.push(...achados.map(fita));
     if (!videos.length) {
-      const vazio = el('div', 'vazio', '<h2>Você ainda não tem vídeos</h2><p>Abra um dos exemplos para conhecer a tela, ou peça um vídeo à IA na conversa.</p>');
+      const vazio = el('div', 'vazio', '<h2>Você ainda não tem vídeos</h2><p>Crie o primeiro a partir de um tema, ou abra um dos exemplos para conhecer a tela.</p>');
       const c = el('div', 'c-ac');
       if (existe('criar_exemplo')) {
         for (const [qual, nome] of EXEMPLOS) {
