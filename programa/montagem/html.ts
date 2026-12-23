@@ -8,6 +8,7 @@ import { gravacaoVale } from '../modelo/impressao.ts';
 import { legendas } from '../modelo/legenda.ts';
 import { blocoVale } from '../modelo/producao.ts';
 import { instanteDe, linhaDoTempo, type CenaNoTempo } from '../modelo/tempo.ts';
+import { contagem, noAr } from './movimento.ts';
 import { CSS, FONTES, lugarDe, tamanhoDoNumero } from './estilo.ts';
 
 /** Nada de fora entra na página, mesmo que um código de cena consiga pedir. */
@@ -29,12 +30,34 @@ interface Ajuda {
   entra: (id: string) => number;
 }
 
+/** Cada palavra fica inteira em uma linha, para o texto não pular enquanto as letras chegam. */
+function letraPorLetra(texto: string, atraso: number): string {
+  let n = 0;
+  const passo = Math.min(0.045, 2.5 / texto.length);
+  return texto
+    .split(/(\s+)/)
+    .map((p) => (/^\s*$/.test(p) ? p : `<span class="inteira">${[...p].map((l) => `<span style="${anima('aparece', 0.001, atraso + n++ * passo, 'linear')}">${esc(l)}</span>`).join('')}</span>`))
+    .join('');
+}
+
+/** Um valor por vez, no mesmo lugar. O último guarda o espaço e fica. */
+function contar(texto: string, atraso: number): string {
+  const valores = contagem(texto);
+  const passo = 1.2 / valores.length;
+  const quadros = valores.map((v, i) => {
+    const entra = anima('aparece', 0.001, atraso + i * passo, 'linear');
+    if (i === valores.length - 1) return `<span style="${entra}">${esc(v)}</span>`;
+    return `<span class="valor" aria-hidden="true" style="${entra},${anima('some', 0.001, atraso + (i + 1) * passo, 'linear').replace('animation:', '')}">${esc(v)}</span>`;
+  });
+  return `<span class="contagem">${quadros.join('')}</span>`;
+}
+
 function elemento(e: Elemento, animada: boolean, { video, cena, arquivo, entra }: Ajuda): string {
   const atraso = entra(e.id);
   const sai = instanteDe(cena, e.id, 'sai');
   const saida = sai === null ? '' : anima('some', 0.3, sai - cena.inicio, 'linear');
   const id = `id="x-${e.id}"`;
-  const surge = (nome: string) => (nome === 'nenhuma' ? anima('aparece', 0.001, atraso, 'linear') : anima(nome, 0.55, atraso));
+  const surge = (nome: string) => (nome === 'nenhuma' ? anima('aparece', 0.001, atraso, 'linear') : anima(nome === 'digita' || nome === 'conta' ? 'aparece' : nome, 0.55, atraso));
 
   if (e.tipo === 'foto') {
     const camera = e.camera === 'parada' ? '' : anima(e.camera, cena.duracao, 0, 'linear');
@@ -62,6 +85,10 @@ function elemento(e: Elemento, animada: boolean, { video, cena, arquivo, entra }
   if (e.tipo === 'texto') {
     const cor = e.cor ? `--cor:${e.cor};` : '';
     const cabe = e.papel === 'numero' ? `--b:${n3(tamanhoDoNumero(video, e.texto))};` : '';
+    if (e.entrada === 'digita' || (e.entrada === 'conta' && /\d/.test(e.texto))) {
+      const dentro = e.entrada === 'digita' ? letraPorLetra(e.texto, atraso) : contar(e.texto, atraso);
+      return `${abre(`texto ${e.papel}${e.fundo ? ' com-fundo' : ''}`, cor + cabe)}<div style="${e.fundo ? anima('aparece', 0.001, atraso, 'linear') : ''}"><span>${dentro}</span></div></div>`;
+    }
     return `${abre(`texto ${e.papel}${e.fundo ? ' com-fundo' : ''}`, cor + cabe)}<div style="${surge(e.entrada)}"><span>${esc(e.texto)}</span></div></div>`;
   }
   if (e.tipo === 'passos') {
@@ -136,7 +163,11 @@ export function montarHtml(video: Video): Montagem {
       const ate = Math.min(sai, dura ? inicio + entra(e.id) + Math.max(0.1, dura - e.corte) : sai);
       filme(e.id, arquivo(e.midia), inicio + entra(e.id), ate, ` data-media-start="${n3(e.corte)}"`);
     }
-    dentro += cena.elementos.map((e) => elemento(e, animada, ajuda)).join('\n');
+    const pecas = cena.elementos.map((e) => elemento(e, animada, ajuda));
+    // Por cima das fotos e por baixo dos textos.
+    const fundos = cena.elementos.findLastIndex((e) => e.tipo === 'foto' || e.tipo === 'video') + 1;
+    pecas.splice(fundos, 0, noAr(cena.ar, noTempo.duracao));
+    dentro += pecas.filter(Boolean).join('\n');
     if (cena.passagem === 'escurece') dentro += `<div class="veu" style="${anima('some', 0.45, 0, 'linear')}"></div>`;
     const forte = cena.elementos.some((e) => e.tipo === 'passos' || e.tipo === 'comparar' || (e.tipo === 'texto' && e.papel === 'numero'));
     const classes = `clip cena${forte ? ' forte' : ''}${animada ? ' animada' : ''}`;

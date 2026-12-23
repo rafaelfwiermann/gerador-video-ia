@@ -1,5 +1,6 @@
 /** Começo da tela: liga no programa e troca de página conforme o endereço. */
 import { $, el, esc } from './base.js';
+import { terminarFila } from './aberto.js';
 import { fecharJanelinha } from './avisos.js';
 import { conectar } from './servidor.js';
 import { definirMenu } from './topo.js';
@@ -22,6 +23,10 @@ let vez = 0;
 async function navegar() {
   const minha = ++vez;
   fecharJanelinha(false);
+  // O botão "voltar" do navegador não tira o cursor do campo. Sair dele salva o que foi digitado, antes de o vídeo fechar.
+  document.activeElement?.blur();
+  await terminarFila();
+  if (minha !== vez) return;
   sair?.();
   sair = null;
   const [regra, nome, tela] = ROTAS.find(([r]) => r.test(location.hash));

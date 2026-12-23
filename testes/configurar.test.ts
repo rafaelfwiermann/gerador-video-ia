@@ -4,9 +4,10 @@ import { join } from 'node:path';
 import { test, type TestContext } from 'node:test';
 import { cofreDoWindows } from '../programa/ajustes/cofre.ts';
 import { imagensReais } from '../programa/encaixes/imagens.ts';
+import { encaixesAtuais } from '../programa/encaixes/index.ts';
 import { OPERACOES } from '../programa/operacoes/index.ts';
 import { ligarServidor } from '../programa/servidor/servidor.ts';
-import { ajustesDeTeste, encaixesDeTeste, pastaTemporaria, programaDeTeste, recusa } from './apoio.ts';
+import { ajustesDeTeste, cofreDeTeste, encaixesDeTeste, pastaTemporaria, programaDeTeste, recusa } from './apoio.ts';
 
 const CHAVE = 'cHaVeDeMentiraSoParaTeste00x7Qa';
 type Conexao = { id: string; situacao: string; mensagem: string; ligada: boolean; chave: { final?: string } | null };
@@ -78,6 +79,22 @@ test('fonte desligada não é consultada; todas desligadas viram um aviso claro'
   await assert.rejects(p.ia('buscar_imagens', { video, texto: 'mar' }), recusa('falhou', /desligadas/));
   await p.ia('ligar_conexao', { conexao: 'claude', ligada: false });
   await assert.rejects(p.ia('criar_do_tema', { tema: 'O mar' }), recusa('invalido', /desligada/));
+});
+
+test('chave que não abre desliga só o Pexels: as fontes sem chave continuam e a situação explica', async (t) => {
+  const pasta = await pastaTemporaria(t);
+  await ajustesDeTeste(join(pasta, 'ajustes')).guardarChave('pexels', CHAVE);
+  const ajustes = ajustesDeTeste(join(pasta, 'ajustes'), {}, { ...cofreDeTeste, abrir: () => Promise.reject(new Error('outro computador')) });
+  const pedidos: string[] = [];
+  t.mock.method(globalThis, 'fetch', async (url: string) => {
+    pedidos.push(new URL(url).hostname);
+    return new Response('{"batchcomplete":true,"results":[]}');
+  });
+  const { imagens } = encaixesAtuais(join(pasta, '_hyperframes'), ajustes);
+  await imagens.buscar({ texto: 'mar', quantos: 2 }, AbortSignal.timeout(20_000));
+  assert.ok(pedidos.includes('commons.wikimedia.org') && !pedidos.includes('api.pexels.com'), pedidos.join());
+  const { situacoes } = await ajustes.ler();
+  assert.deepEqual([situacoes['pexels']?.situacao, /Cole a chave de novo/.test(situacoes['pexels']?.mensagem ?? '')], ['com_erro', true]);
 });
 
 test('a chave não aparece em nenhuma resposta, aviso, erro ou arquivo, e a IA não mexe nela', async (t) => {

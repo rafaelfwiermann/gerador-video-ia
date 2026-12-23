@@ -52,6 +52,12 @@ export async function digitar(pagina: Page, seletor: string, texto: string): Pro
   await pagina.keyboard.type(texto);
 }
 
+/** Escolhe um arquivo do computador em um campo de arquivo. */
+export async function enviarArquivo(pagina: Page, seletor: string, arquivo: string): Promise<void> {
+  const campo = (await pagina.waitForSelector(seletor)) as ElementHandle<HTMLInputElement>;
+  await campo.uploadFile(arquivo);
+}
+
 /** Clica com o mouse de verdade. Se a página se redesenhou entre achar e clicar, acha de novo, como uma pessoa. */
 async function apertar(pagina: Page, achar: string, oQue: string): Promise<void> {
   for (let vez = 0; ; vez++) {

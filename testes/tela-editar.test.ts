@@ -2,10 +2,9 @@ import assert from 'node:assert/strict';
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { test, type TestContext } from 'node:test';
-import type { ElementHandle } from 'puppeteer-core';
 import type { Cena, Elemento } from '../programa/modelo/esquema.ts';
 import { pastaTemporaria } from './apoio.ts';
-import { abrirTela, ate, clicar, clicarEm, digitar } from './tela-apoio.ts';
+import { abrirTela, ate, clicar, clicarEm, digitar, enviarArquivo } from './tela-apoio.ts';
 
 /** Abre "De onde vem a chuva", com voz gravada, e espera a imagem aceitar cliques. */
 async function abrirChuva(t: TestContext) {
@@ -61,6 +60,29 @@ test('na própria imagem: escolhe, edita o texto, arrasta, desfaz e refaz', asyn
   await pagina.keyboard.press('y');
   await pagina.keyboard.up('Control');
   await salvo('refazer', async () => (await peca(0, 'titulo')).lugar !== null);
+  assert.deepEqual(erros, []);
+});
+
+test('sair do vídeo no meio da digitação não perde o texto, nem a voz dele', async (t) => {
+  const { pagina, erros, cena, peca, salvo, video } = await abrirChuva(t);
+  // Outra mudança de endereço, sem clicar em nada: é o que o botão "voltar" do navegador faz.
+  const sair = async () => {
+    await pagina.evaluate("location.hash = '#/meus'");
+    await ate(pagina, "document.querySelector('.fita')", 'ir para a lista');
+  };
+  await digitar(pagina, '.b-fala textarea', 'Este texto fica.');
+  await sair();
+  await salvo('a fala', async () => (await cena(0)).falas[0]?.texto === 'Este texto fica.');
+  await salvo('a voz da fala', async () => (await cena(0)).falas[0]?.gravacao?.palavras.length === 3);
+
+  await pagina.evaluate(`location.hash = '#/video/${video}'`);
+  await clicarEm(pagina, '.area[data-id=titulo]');
+  await ate(pagina, "!document.querySelector('#barra-el').hidden", 'a barra de ajustes aparecer');
+  await clicarEm(pagina, '.area[data-id=titulo]');
+  await ate(pagina, "document.activeElement.matches('.editor-na-imagem')", 'o texto virar editável');
+  await pagina.keyboard.type('Este também');
+  await sair();
+  await salvo('o texto da imagem', async () => (await peca(0, 'titulo')).texto === 'Este também');
   assert.deepEqual(erros, []);
 });
 
@@ -143,8 +165,7 @@ test('fotos: a busca, a do computador e uma foto em cena que não tinha', async 
 
   const png = join(await pastaTemporaria(t), 'Minha praia.png');
   await writeFile(png, Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64'));
-  const campo = (await pagina.waitForSelector('.sobe input')) as ElementHandle<HTMLInputElement>;
-  await campo.uploadFile(png);
+  await enviarArquivo(pagina, '.sobe input', png);
   await salvo('foto do computador', async () => (await ler()).midias.some((m) => m.nome === 'Minha praia' && m.licenca.uso === 'proprio'));
 
   await salvo('foto do computador na cena', async () => {
