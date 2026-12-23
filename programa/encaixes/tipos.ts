@@ -2,8 +2,9 @@
  * Encaixes: o lugar onde as peças pesadas se ligam ao programa.
  * Para ligar uma peça real, escreva um objeto com um destes formatos e troque em encaixes/index.ts.
  * Regras para todas: gravar só em `ctx.pasta`, parar quando `ctx.sinal` avisar e não falar com a internet
- * (a busca de imagens é a única exceção).
+ * (só a busca de imagens e o escritor podem).
  */
+import type { Roteiro, TipoDeRoteiro } from '../modelo/roteiro.ts';
 import type { CenaAnimada, Formato, Licenca, Palavra, Personagem } from '../modelo/esquema.ts';
 
 export interface ContextoDoTrabalho {
@@ -44,6 +45,25 @@ export interface MedidorDePalavras extends Peca {
     pedido: { arquivo: string; texto: string; palavras: string[]; duracao: number },
     ctx: ContextoDoTrabalho,
   ): Promise<Palavra[]>;
+}
+
+export interface PedidoDeRoteiro {
+  tema: string;
+  titulo: string | null;
+  tipo: TipoDeRoteiro;
+  formato: Formato;
+  /** segundos */
+  duracao: number;
+  /** quantas palavras as falas somadas devem ter para dar essa duração */
+  palavras: number;
+  personagens: Pick<Personagem, 'nome' | 'papel' | 'aparencia' | 'roupa' | 'jeito'>[];
+  /** O roteiro de hoje e o que mudar nele, quando é para reescrever. */
+  anterior: string | null;
+  mudar: string | null;
+}
+export interface Escritor extends Peca {
+  /** Devolve o roteiro já conferido pelo formato em modelo/roteiro.ts. */
+  escrever(pedido: PedidoDeRoteiro, ctx: ContextoDoTrabalho): Promise<Roteiro>;
 }
 
 export interface ImagemAchada {
@@ -112,6 +132,7 @@ export interface Exportador extends Peca {
 }
 
 export interface Encaixes {
+  escritor: Escritor;
   voz: MotorDeVoz;
   palavras: MedidorDePalavras;
   imagens: BuscaDeImagens;

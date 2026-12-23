@@ -6,12 +6,42 @@ import { impressao } from '../modelo/impressao.ts';
 import { estimar } from '../modelo/palavras.ts';
 import { rodar } from '../processo.ts';
 import { onda, wav } from '../som.ts';
-import type { BuscaDeImagens, Fotografo, MedidorDePalavras, Motor3D, MotorDeVoz } from './tipos.ts';
+import type { BuscaDeImagens, Escritor, Fotografo, MedidorDePalavras, Motor3D, MotorDeVoz } from './tipos.ts';
 
 const VOZES = [
   { id: 'calma', nome: 'Voz de teste calma', jeito: 'só um apito grave', tom: 150 },
   { id: 'animada', nome: 'Voz de teste animada', jeito: 'só um apito agudo', tom: 260 },
 ];
+
+/** Repete o tema em frases prontas até dar a duração. */
+export const escritorDeMentira: Escritor = {
+  nome: 'escritor de teste',
+  deMentira: true,
+  async escrever({ tema, tipo, palavras, mudar }) {
+    const quantas = Math.max(1, Math.round(palavras / 10));
+    const titulo = `${mudar ?? 'Teste'}: ${tema}`.slice(0, 100);
+    const texto = (n: number) => `Esta é a cena número ${n + 1} sobre o tema pedido hoje.`;
+    const cenas = Array.from({ length: quantas }, (_, n) => ({ titulo: `Cena ${n + 1}`, falas: [{ quem: 'narrador', texto: texto(n), jeito: 'calmo' }] }));
+    if (tipo === 'imagens_reais') {
+      return { titulo, cenas: cenas.map((c, n) => ({ ...c, foto: `${tema} ${n}`.slice(0, 120), textoNaTela: n % 2 ? null : { papel: 'frase' as const, texto: 'O tema', palavra: 'tema' } })) };
+    }
+    const lia = { nome: 'Lia', roupa: 'vestido', cor: '#b5532a', jeito: 'curiosa', aparencia: 'menina de tranças' };
+    return {
+      titulo,
+      personagens: [lia],
+      cenas: cenas.map((c, n) => ({
+        ...c,
+        falas: n % 2 ? [{ quem: 'Lia', texto: texto(n), jeito: 'rindo' }] : c.falas,
+        lugar: 'praça',
+        hora: 'manha' as const,
+        clima: 'limpo' as const,
+        cenario: 'um coreto',
+        acoes: [{ quem: 'Lia', faz: 'acena', expressao: 'alegre', palavra: 'cena' }],
+        camera: { plano: 'medio' as const, movimento: 'parada' as const },
+      })),
+    };
+  },
+};
 
 export const vozDeMentira: MotorDeVoz = {
   nome: 'voz de teste',
