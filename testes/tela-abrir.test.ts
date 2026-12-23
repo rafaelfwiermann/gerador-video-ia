@@ -91,6 +91,25 @@ test('lista: procura, muda o nome, manda para a lixeira e mostra o vídeo que n�
   assert.deepEqual(erros, []);
 });
 
+test('lista: um aviso que chega com o menu aberto não joga fora o nome que a pessoa digita', async (t) => {
+  const { pagina, ia, guarda } = await abrirTela(t);
+  const { video } = (await ia('criar_video', { titulo: 'Um', tipo: 'imagens_reais' })).dados as { video: string };
+  await ate(pagina, "document.querySelector('.fita h2')?.textContent === 'Um'", 'o vídeo aparecer');
+  await clicar(pagina, 'Mais ações para Um');
+  await ia('ajustar_video', { video, versaoLida: 1, tema: 'rios' });
+  // Mais do que a tela espera para ler a lista de novo.
+  await new Promise((ok) => setTimeout(ok, 900));
+  await clicar(pagina, 'Mudar o nome');
+  await ia('ajustar_video', { video, versaoLida: 2, tema: 'mares' });
+  await pagina.keyboard.type('Nome novo', { delay: 100 });
+  await pagina.keyboard.press('Enter');
+  await ate(pagina, "document.querySelector('#recados').textContent.includes('Nome mudado')", 'salvar o nome');
+  assert.equal((await guarda.ler(video)).titulo, 'Nome novo');
+  // O que chegou no meio aparece depois.
+  await ia('criar_video', { titulo: 'Dois', tipo: 'imagens_reais' });
+  await ate(pagina, "document.querySelectorAll('.fita').length === 2", 'a lista voltar a acompanhar');
+});
+
 test('60 cenas: abre rápido, a tira responde e a prévia toca', async (t) => {
   const { pagina, erros, ia, guarda } = await abrirTela(t);
   const { video } = (await ia('criar_exemplo', { qual: 'de_onde_vem_a_chuva' })).dados as { video: string };

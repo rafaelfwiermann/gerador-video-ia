@@ -68,7 +68,16 @@ export async function telaMeus(lugar) {
       const t = andando[i].ok ? andando[i].dados.trabalhos : [];
       v.fazendo = t.some((x) => x.tipo !== 'quadros' && (x.estado === 'esperando' || x.estado === 'fazendo'));
     });
-    desenhar();
+    desenharQuandoDer();
+  }
+
+  /** Redesenhar com o menu aberto ou o nome sendo escrito jogaria fora o que a pessoa está fazendo: espera ela terminar. */
+  let adiado = 0;
+  function desenharQuandoDer() {
+    clearTimeout(adiado);
+    if (!viva) return;
+    if ($('[contenteditable="plaintext-only"], [aria-expanded="true"]', lista)) adiado = setTimeout(desenharQuandoDer, 200);
+    else desenhar();
   }
 
   function tira(v) {
@@ -239,9 +248,7 @@ export async function telaMeus(lugar) {
   let espera = 0;
   const depois = () => {
     clearTimeout(espera);
-    espera = setTimeout(() => {
-      if (!lista.contains(document.activeElement) || !document.activeElement.isContentEditable) void ler();
-    }, 300);
+    espera = setTimeout(ler, 300);
   };
   const largar = [ouvir('video', depois), ouvir('trabalho', (t) => t.tipo !== 'quadros' && depois()), ouvir('ligacao', depois)];
   await ler();
