@@ -17,6 +17,9 @@ cache/
 coverage/
 dist/
 
+# Vídeos criados pelo programa
+/videos/
+
 # Modelos de IA
 modelos/
 models/

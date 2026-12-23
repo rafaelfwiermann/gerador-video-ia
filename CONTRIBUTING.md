@@ -16,7 +16,8 @@ git fetch origin
 git worktree add ../novo-projeto-worktrees/12-nome -b tarefa/12-nome origin/main
 cd ../novo-projeto-worktrees/12-nome
 # ... trabalhar ...
-node --test scripts/verificar.test.mjs
+npm ci                              # só na primeira vez em cada pasta
+npm run conferir                    # lint, tipos e testes, ao mesmo tempo
 node scripts/verificar.mjs          # olha os arquivos já adicionados ao Git
 git status
 git add -- caminho/do/arquivo       # um a um; nunca "git add ." nem "-A"
@@ -78,10 +79,13 @@ Roda em cada PR e na `main`, em um único trabalho no Linux:
 - arquivos proibidos ou maiores que 1 MB;
 - e-mail e caminhos com nome de usuário;
 - formato dos textos e links internos;
+- lint, tipos e testes do programa;
 - testes das próprias conferências.
 
 Cada execução conta 1 minuto da cota (o GitHub arredonda para cima). O plano gratuito inclui o equivalente a cerca de 2.000 minutos de Linux por mês em repositórios privados.
 
-## Quando entrar o programa
+## O programa
 
-Ainda não há código do produto. O primeiro PR com código deve trazer junto a base de Node e TypeScript: versões fixas, lint, conferência de tipos, testes de verdade e cache das dependências na verificação.
+- Node 24.12 ou mais novo roda o TypeScript direto; não há etapa de montagem.
+- Versões das bibliotecas são fixas, e nenhuma roda comando ao ser instalada (`.npmrc`).
+- Teste novo fica em `testes/`, termina em `.test.ts` e deve durar poucos segundos.
