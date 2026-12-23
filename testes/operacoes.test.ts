@@ -221,3 +221,40 @@ test('toda operação se explica e vira esquema para a IA', () => {
     assert.equal(z.toJSONSchema(o.entrada, { io: 'input' }).type, 'object', o.nome);
   }
 });
+
+test('com a aprovação o MP4 sai; se o vídeo mudar enquanto espera na fila, não sai', async (t) => {
+  t.mock.method(console, 'error', () => {});
+  const montagens: string[] = [];
+  const exportador = {
+    nome: 'MP4 de teste',
+    deMentira: false,
+    async exportar({ montagem }: { montagem: string }, ctx: { pasta: string }) {
+      montagens.push(await readFile(join(montagem, 'index.html'), 'utf8'));
+      const arquivo = join(ctx.pasta, 'final.mp4');
+      await writeFile(arquivo, 'mp4');
+      return { arquivo };
+    },
+  };
+  const p = await programaDeTeste(t, encaixesDeTeste({ exportador }));
+  const video = await criarMisturado(p);
+  await p.gerar(video, 'vozes');
+  await p.gerar(video, 'animacoes');
+  const { versao } = await p.guarda.ler(video);
+  await assert.rejects(p.gerar(video, 'mp4'), recusa('sem_aprovacao'));
+  await p.pessoa('aprovar', { video, versaoLida: versao, oQue: 'video' });
+
+  const porta = Promise.withResolvers<void>();
+  p.fila.adicionar({ video, tipo: 'outro', faixa: 'pesada' }, async () => (await porta.promise, {}));
+  const atrasado = p.gerar(video, 'mp4');
+  const falhou = assert.rejects(atrasado, /aprovar esta versão/);
+  await p.ia('ajustar_video', { video, versaoLida: versao, titulo: 'Mudou na fila' });
+  porta.resolve();
+  await falhou;
+  assert.equal(montagens.length, 0);
+
+  await p.ia('desfazer', { video, versaoLida: versao + 1, mudanca: versao + 1 });
+  const fim = await p.gerar(video, 'mp4');
+  assert.equal(await readFile(join(p.guarda.pasta(video), String(fim.resultado?.['arquivo'])), 'utf8'), 'mp4');
+  const [html = ''] = montagens;
+  for (const parte of ['x-bloco-vila', 'x-voz-f1', 'x-voz-f2', 'x-t1', 'x-legenda-0', "default-src 'none'"]) assert.ok(html.includes(parte), parte);
+});

@@ -6,7 +6,7 @@ const bin = (nome) => join('node_modules', nome);
 const partes = {
   lint: [bin('oxlint/bin/oxlint'), '--deny-warnings'],
   tipos: [bin('typescript/bin/tsc')],
-  testes: ['--test', 'testes/**/*.test.ts'],
+  testes: ['--test', '--test-timeout=60000', '--test-force-exit', 'testes/**/*.test.ts'],
   repositorio: ['--test', 'scripts/verificar.test.mjs'],
 };
 

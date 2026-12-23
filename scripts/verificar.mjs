@@ -23,6 +23,9 @@ const DADOS_PESSOAIS = [
   [/(^|[\s"'`(])\/(c\/users|home)\/(?!<|runner\b)[^/\s"'`)]+/i, 'caminho com nome de usuário do computador'],
 ];
 
+// Licença de letra precisa ficar inteira, e algumas trazem o e-mail público do autor. Só estes arquivos.
+const LICENCA_DE_LETRA = /^programa\/montagem\/fontes\/OFL-[a-z]+\.txt$/;
+
 const TEXTO = /\.(md|mjs|js|ts|json|ya?ml|txt|html|css|py|ps1|sh)$|(^|\/)(\.gitignore|\.gitattributes|pre-push)$/i;
 
 export function proibido(caminho) {
@@ -81,7 +84,7 @@ export function verificar(arquivos) {
     const linhas = texto.split('\n');
     linhas.forEach((linha, i) => {
       if (/^(<{7}|>{7})( |$)/.test(linha)) erro(caminho, i + 1, 'marca de conflito esquecida');
-      for (const [regra, nome] of DADOS_PESSOAIS) {
+      for (const [regra, nome] of LICENCA_DE_LETRA.test(caminho) ? [] : DADOS_PESSOAIS) {
         if (regra.test(linha)) erro(caminho, i + 1, `dado pessoal: ${nome}`);
       }
     });

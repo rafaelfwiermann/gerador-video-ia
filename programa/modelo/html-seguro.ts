@@ -26,6 +26,7 @@ export function problemasDoHtml(codigo: string): string[] {
       const c = chave.toLowerCase();
       if (c.startsWith('on')) erros.add(`o atributo ${chave} não é permitido`);
       if (c.startsWith('data-') || c === 'srcset' || c === 'srcdoc') erros.add(`o atributo ${chave} não é permitido`);
+      if (c === 'id' && !/^(?!root$|x-)[a-zA-Z][\w-]*$/.test(valor)) erros.add(`o id "${valor}" não é permitido`);
       if (c === 'src' && !enderecoLocal(valor)) erros.add('src só aceita arquivos de midia/');
       if (c.endsWith('href') && !/^#[\w-]+$/.test(valor)) erros.add('href só aceita uma referência interna como #forma');
       if (c === 'style' && /[{}]/.test(valor)) erros.add('style não pode ter chaves');

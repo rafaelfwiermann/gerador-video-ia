@@ -26,6 +26,7 @@ export function presosDaCena(cena: Cena): Preso[] {
   for (const e of cena.elementos) {
     lista.push(...presosDe(cena, e, e.tipo === 'texto' ? `texto "${e.texto}"` : e.tipo));
     if (e.tipo === 'passos') for (const i of e.itens) lista.push(...presosDe(cena, i, `passo "${i.texto}"`));
+    if (e.tipo === 'html') for (const i of e.itens) lista.push(...presosDe(cena, i, `marca "${i.nome}"`));
     if (e.tipo === 'comparar') for (const i of e.itens) lista.push(...presosDe(cena, i, `barra "${i.rotulo}"`));
   }
   for (const s of cena.sons) lista.push(...presosDe(cena, s, `som ${s.midia}`));
