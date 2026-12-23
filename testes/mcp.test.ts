@@ -142,18 +142,22 @@ test('três cliques ao mesmo tempo ligam um programa só', async (t) => {
 test('com o programa desligado, o MCP liga sozinho; os exemplos nascem inteiros', async (t) => {
   const pasta = await pastaTemporaria(t);
   const ligar = (...args: string[]) => promisify(execFile)(process.execPath, ['programa/servidor/ligar.ts', ...args], { env: { ...process.env, GERADOR_PASTA: pasta } });
-  t.after(() => ligar('--desligar'));
   const { chamar } = await conectar(t, pasta);
-  for (const qual of ['sino_da_padaria', 'de_onde_vem_a_chuva']) {
-    const { dados, ok } = await chamar('criar_exemplo', { qual });
-    assert.ok(ok);
-    const { dados: visto } = await chamar('verificar', { video: dados['video'] });
-    const codigos = new Set((visto['problemas'] as { nivel: string; codigo: string }[]).filter((p) => p.nivel === 'arrumar').map((p) => p.codigo));
-    assert.deepEqual([...codigos].filter((c) => !['sem_voz', 'sem_animacao'].includes(c)), [], qual);
+  try {
+    for (const qual of ['sino_da_padaria', 'de_onde_vem_a_chuva']) {
+      const { dados, ok } = await chamar('criar_exemplo', { qual });
+      assert.ok(ok);
+      const { dados: visto } = await chamar('verificar', { video: dados['video'] });
+      const codigos = new Set((visto['problemas'] as { nivel: string; codigo: string }[]).filter((p) => p.nivel === 'arrumar').map((p) => p.codigo));
+      assert.deepEqual([...codigos].filter((c) => !['sem_voz', 'sem_animacao'].includes(c)), [], qual);
+    }
+    assert.ok(await acharLigado(pasta));
+    assert.match((await ligar('--sem-tela')).stdout, /já estava ligado/);
+    await ligar('--desligar');
+    for (let i = 0; i < 40 && (await acharLigado(pasta)); i++) await new Promise((ok) => setTimeout(ok, 100));
+    assert.equal(await acharLigado(pasta), null);
+  } finally {
+    // Antes da limpeza da pasta: o programa ligado pelo MCP não pode sobrar.
+    await ligar('--desligar');
   }
-  assert.ok(await acharLigado(pasta));
-  assert.match((await ligar('--sem-tela')).stdout, /já estava ligado/);
-  await ligar('--desligar');
-  for (let i = 0; i < 40 && (await acharLigado(pasta)); i++) await new Promise((ok) => setTimeout(ok, 100));
-  assert.equal(await acharLigado(pasta), null);
 });

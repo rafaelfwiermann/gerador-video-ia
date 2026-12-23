@@ -12,7 +12,6 @@ import { ligarServidor } from './servidor.ts';
 const PORTA = 4780;
 const semTela = process.argv.includes('--sem-tela');
 const pasta = pastaDosVideos();
-await mkdir(pasta, { recursive: true });
 
 const abrirTela = (link: string) => {
   try {
@@ -23,6 +22,7 @@ const abrirTela = (link: string) => {
 };
 
 const desligar = process.argv.includes('--desligar');
+if (!desligar) await mkdir(pasta, { recursive: true });
 let jaLigado = await acharLigado(pasta);
 if (!jaLigado && !desligar && !(await travarPasta(pasta))) {
   // Outro acabou de começar a ligar: usa aquele.
