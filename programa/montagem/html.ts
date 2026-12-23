@@ -38,8 +38,10 @@ function elemento(e: Elemento, animada: boolean, { video, cena, arquivo, entra }
 
   if (e.tipo === 'foto') {
     const camera = e.camera === 'parada' ? '' : anima(e.camera, cena.duracao, 0, 'linear');
+    // `scale` se soma ao movimento, que usa `transform`.
+    const zoom = e.zoom === 1 ? '' : `scale:${n3(e.zoom)};transform-origin:${e.foco.x}% ${e.foco.y}%;`;
     const chega = atraso > 0 ? anima('aparece', 0.4, atraso, 'linear') : '';
-    return `<div ${id} class="foto" style="${saida}"><div class="quadro" style="${chega}"><img src="${esc(arquivo(e.midia))}" alt="" style="object-position:${e.foco.x}% ${e.foco.y}%;${camera}"></div></div>`;
+    return `<div ${id} class="foto" style="${saida}"><div class="quadro" style="${chega}"><img src="${esc(arquivo(e.midia))}" alt="" style="object-position:${e.foco.x}% ${e.foco.y}%;${zoom}${camera}"></div></div>`;
   }
   if (e.tipo === 'html') {
     const marcas = e.itens.map((i) => `--${i.nome}:${n3(entra(i.id))}s`).join(';');

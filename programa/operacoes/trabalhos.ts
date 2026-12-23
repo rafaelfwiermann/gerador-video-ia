@@ -23,14 +23,47 @@ export function emUmTrabalho(ctx: Contexto, pedido: Parameters<Fila['adicionar']
   return { trabalho: jaIndo ?? ctx.fila.adicionar(pedido, fazer), jaIndo: jaIndo !== undefined };
 }
 
+/** Uma peça que falha não impede as outras. Três seguidas mostram que o problema é o motor, e aí para. */
+class Falhas {
+  readonly #mensagens: string[] = [];
+  #seguidas = 0;
+
+  async tentar<T>(sinal: AbortSignal, fazer: () => Promise<T>): Promise<T | null> {
+    if (this.#seguidas >= 3) return null;
+    try {
+      const feito = await fazer();
+      this.#seguidas = 0;
+      return feito;
+    } catch (erro) {
+      sinal.throwIfAborted();
+      console.error('[trabalho]', erro);
+      this.#mensagens.push(erro instanceof Error ? erro.message : String(erro));
+      this.#seguidas++;
+      return null;
+    }
+  }
+
+  /** No fim de tudo: o que ficou pronto já está salvo, e a pessoa fica sabendo do que faltou. */
+  contar(total: number, nome: string): void {
+    const [primeira] = this.#mensagens;
+    if (!primeira) return;
+    throw new ErroDoPedido('falhou', `${this.#mensagens.length} de ${total} ${nome} falharam. ${primeira}`, 'O resto ficou pronto. Veja quais em andamento e peça de novo: só o que falta é refeito.');
+  }
+}
+
 /* ---------- voz ---------- */
 
-async function gravarFala(ctx: Contexto, pasta: string, pedido: ReturnType<typeof pedidoDeVoz>, trabalho: ContextoDoTrabalho): Promise<Gravacao> {
+async function gravarFala(ctx: Contexto, pasta: string, pedido: ReturnType<typeof pedidoDeVoz>, trabalho: ContextoDoTrabalho, deNovo = false): Promise<Gravacao> {
   const { voz, palavras } = ctx.encaixes;
   const marca = impressao(pedido);
   const motor = `${voz.nome} + ${palavras.nome}`;
   const pronta = await acharPronta(pasta, 'vozes', marca);
-  if (pronta?.motor === motor) return pronta;
+  if (pronta?.motor === motor && !deNovo) return pronta;
+  return ctx.fila.peca('voz', marca, trabalho.sinal, () => gravarDeFato(ctx, pasta, pedido, trabalho));
+}
+
+async function gravarDeFato(ctx: Contexto, pasta: string, pedido: ReturnType<typeof pedidoDeVoz>, trabalho: ContextoDoTrabalho): Promise<Gravacao> {
+  const { voz, palavras } = ctx.encaixes;
   const { arquivo } = await voz.gravar(
     { texto: pedido.texto, jeito: pedido.jeito, voz: pedido.voz?.id ?? '', velocidade: pedido.voz?.velocidade ?? 1 },
     trabalho,
@@ -49,8 +82,8 @@ async function gravarFala(ctx: Contexto, pasta: string, pedido: ReturnType<typeo
     sha256: copia.sha256,
     duracao,
     palavras: medidas.map((p, i) => ({ texto: soltas[i] ?? p.texto, inicio: p.inicio, fim: p.fim })),
-    pedido: marca,
-    motor,
+    pedido: impressao(pedido),
+    motor: `${voz.nome} + ${palavras.nome}`,
     deMentira: voz.deMentira || palavras.deMentira,
   };
   await guardarPronta(pasta, 'vozes', gravacao);
@@ -58,7 +91,7 @@ async function gravarFala(ctx: Contexto, pasta: string, pedido: ReturnType<typeo
 }
 
 /** Com o motor real ligado, a voz de teste conta como falta. */
-function vozesQueFaltam({ encaixes }: Contexto, video: Video) {
+export function vozesQueFaltam({ encaixes }: Contexto, video: Video) {
   const deVerdade = !encaixes.voz.deMentira && !encaixes.palavras.deMentira;
   return falas(video).filter(({ fala }) => !gravacaoVale(video, fala) || (deVerdade && fala.gravacao?.deMentira));
 }
@@ -72,6 +105,7 @@ export function gerarVozes(ctx: Contexto, video: Video): Pedida {
 
 export async function gravarVozes(ctx: Contexto, id: string, trabalho: ContextoDoTrabalho) {
   const prontas = new Map<string, Gravacao>();
+  const falhas = new Falhas();
   // Pode ter esperado na fila: vale o que falta agora, não o que faltava no pedido.
   const agora = vozesQueFaltam(ctx, await ctx.guarda.ler(id));
   for (const [n, { fala: { id: idDaFala } }] of agora.entries()) {
@@ -79,9 +113,17 @@ export async function gravarVozes(ctx: Contexto, id: string, trabalho: ContextoD
     trabalho.progresso(n / agora.length, `Gravando a fala ${n + 1} de ${agora.length}`);
     const hoje = await ctx.guarda.ler(id);
     const fala = falas(hoje).find((f) => f.fala.id === idDaFala)?.fala;
-    if (fala) prontas.set(idDaFala, await gravarFala(ctx, ctx.guarda.pasta(id), pedidoDeVoz(hoje, fala), trabalho));
+    if (!fala) continue;
+    const pronta = await falhas.tentar(trabalho.sinal, () => gravarFala(ctx, ctx.guarda.pasta(id), pedidoDeVoz(hoje, fala), trabalho));
+    if (pronta) prontas.set(idDaFala, pronta);
   }
   trabalho.sinal.throwIfAborted();
+  const { depois, entraram } = await porVozes(ctx, id, prontas);
+  falhas.contar(agora.length, 'fala(s)');
+  return { gravadas: entraram, mudaramNoMeio: prontas.size - entraram, versao: depois.versao, duracao: linhaDoTempo(depois).duracao };
+}
+
+async function porVozes(ctx: Contexto, id: string, prontas: Map<string, Gravacao>): Promise<{ depois: Video; entraram: number }> {
   let entraram = 0;
   const depois = await ctx.guarda.guardarProducao(id, `Gravou ${prontas.size} fala(s)`, (v) => {
     for (const { fala } of falas(v)) {
@@ -93,12 +135,29 @@ export async function gravarVozes(ctx: Contexto, id: string, trabalho: ContextoD
       }
     }
   });
-  return { gravadas: entraram, mudaramNoMeio: prontas.size - entraram, versao: depois.versao, duracao: linhaDoTempo(depois).duracao };
+  return { depois, entraram };
+}
+
+/** Grava outra vez a mesma fala, sem aproveitar a gravação guardada. */
+export function regravarFala(ctx: Contexto, video: Video, idDaFala: string): Trabalho {
+  const achar = (v: Video) => falas(v).find(({ fala }) => fala.id === idDaFala)?.fala;
+  if (!achar(video)) throw new ErroDoPedido('nao_encontrado', `Não existe a fala "${idDaFala}".`, 'Use ler_cena para ver as falas.');
+  const cobre = [`regravar ${idDaFala}`];
+  return emUmTrabalho(ctx, { video: video.id, tipo: 'vozes', faixa: 'pesada', cobre }, async (trabalho) => {
+    const hoje = await ctx.guarda.ler(video.id);
+    const fala = achar(hoje);
+    if (!fala) return { gravadas: 0, mudaramNoMeio: 1 };
+    trabalho.progresso(0.1, 'Gravando a fala de novo');
+    const nova = await gravarFala(ctx, ctx.guarda.pasta(video.id), pedidoDeVoz(hoje, fala), trabalho, true);
+    trabalho.sinal.throwIfAborted();
+    const { depois, entraram } = await porVozes(ctx, video.id, new Map([[idDaFala, nova]]));
+    return { gravadas: entraram, mudaramNoMeio: 1 - entraram, versao: depois.versao };
+  }).trabalho;
 }
 
 /* ---------- animação 3D ---------- */
 
-function cenasQueFaltam({ encaixes }: Contexto, video: Video): CenaAnimada[] {
+export function cenasQueFaltam({ encaixes }: Contexto, video: Video): CenaAnimada[] {
   return video.cenas
     .filter((c) => c.tipo === 'historia_animada')
     .filter((c) => !blocoVale(video, c) || (!encaixes.motor3d.deMentira && c.animacao.bloco?.deMentira));
@@ -110,13 +169,18 @@ async function desenharCena(ctx: Contexto, pasta: string, pedido: PedidoDeAnimac
   const marca = impressao(pedido);
   const pronto = await acharPronta(pasta, 'blocos', marca);
   if (pronto?.motor === motor3d.nome) return pronto;
+  return ctx.fila.peca('desenho', marca, trabalho.sinal, () => desenharDeFato(ctx, pasta, pedido, trabalho));
+}
+
+async function desenharDeFato(ctx: Contexto, pasta: string, pedido: PedidoDeAnimacao, trabalho: ContextoDoTrabalho): Promise<Bloco> {
+  const { motor3d } = ctx.encaixes;
   const feito = await motor3d.animar(pedido, trabalho);
   if (Math.abs(feito.duracao - pedido.duracao) > 1 / pedido.quadrosPorSegundo) {
     throw new Error(`O motor 3D devolveu ${feito.duracao} s; a cena tem ${pedido.duracao} s.`);
   }
   const { arquivo, sha256, tipo } = await copiarParaMidia(pasta, feito.arquivo, 'blocos');
   if (tipo !== 'video') throw new Error('O motor 3D não devolveu um vídeo.');
-  const bloco: Bloco = { arquivo, sha256, duracao: feito.duracao, pedido: marca, motor: motor3d.nome, deMentira: motor3d.deMentira };
+  const bloco: Bloco = { arquivo, sha256, duracao: feito.duracao, pedido: impressao(pedido), motor: motor3d.nome, deMentira: motor3d.deMentira };
   await guardarPronta(pasta, 'blocos', bloco);
   return bloco;
 }
@@ -135,6 +199,7 @@ export function gerarAnimacoes(ctx: Contexto, video: Video): Pedida {
 export async function animarCenas(ctx: Contexto, video: string, trabalho: ContextoDoTrabalho) {
   let entraram = 0;
   let mudaramNoMeio = 0;
+  const falhas = new Falhas();
   const agora = cenasQueFaltam(ctx, await ctx.guarda.ler(video));
   for (const [n, { id }] of agora.entries()) {
     trabalho.sinal.throwIfAborted();
@@ -147,7 +212,8 @@ export async function animarCenas(ctx: Contexto, video: string, trabalho: Contex
       mudaramNoMeio++;
       continue;
     }
-    const bloco = await desenharCena(ctx, ctx.guarda.pasta(video), pedidoDeAnimacao(hoje, cena), { ...trabalho, progresso: parte });
+    const bloco = await falhas.tentar(trabalho.sinal, () => desenharCena(ctx, ctx.guarda.pasta(video), pedidoDeAnimacao(hoje, cena), { ...trabalho, progresso: parte }));
+    if (!bloco) continue;
     trabalho.sinal.throwIfAborted();
     // Salva cena por cena: se parar no meio, o que ficou pronto fica.
     let entrou = false;
@@ -160,6 +226,7 @@ export async function animarCenas(ctx: Contexto, video: string, trabalho: Contex
     if (entrou) entraram++;
     else mudaramNoMeio++;
   }
+  falhas.contar(agora.length, 'cena(s)');
   return { animadas: entraram, mudaramNoMeio };
 }
 
@@ -212,7 +279,7 @@ export async function porFotos(ctx: Contexto, id: string, trabalho: ContextoDoTr
         const midia = igual?.id ?? novoId('foto');
         if (!igual) v.midias.push({ id: midia, ...foto });
         const camera = MOVIMENTOS[entraram % MOVIMENTOS.length] ?? 'aproxima';
-        cena.elementos.unshift({ id: novoId('peca'), tipo: 'foto', midia, camera, foco: { x: 50, y: 50 }, entra: { em: 'cena', ponto: 'inicio' }, sai: null });
+        cena.elementos.unshift({ id: novoId('peca'), tipo: 'foto', midia, camera, zoom: 1, foco: { x: 50, y: 50 }, entra: { em: 'cena', ponto: 'inicio' }, sai: null });
         entraram++;
       }
     });
@@ -233,9 +300,18 @@ export function produzirTudo(ctx: Contexto, video: Video): Trabalho {
   // A impressão do vídeo inteiro: se ele mudar durante o trabalho, um pedido novo entra na fila.
   const pedido = { video: video.id, tipo: 'produzir', faixa: 'pesada', cobre: [impressao({ ...video, versao: 0 })] } as const;
   return emUmTrabalho(ctx, { ...pedido, cobre: [...pedido.cobre] }, async (t) => {
-    const vozes = await gravarVozes(ctx, video.id, fatia(t, 0, 0.4));
-    const fotos = await porFotos(ctx, video.id, fatia(t, 0.4, 0.6));
-    const desenhos = await animarCenas(ctx, video.id, fatia(t, 0.6, 1));
-    return { gravadas: vozes.gravadas, ...fotos, animadas: desenhos.animadas };
+    // Uma etapa com falha não impede as seguintes; a falha aparece no fim.
+    let falha: unknown = null;
+    const etapa = <T>(fazer: Promise<T>) =>
+      fazer.catch((erro: unknown) => {
+        t.sinal.throwIfAborted();
+        falha ??= erro;
+        return null;
+      });
+    const vozes = await etapa(gravarVozes(ctx, video.id, fatia(t, 0, 0.4)));
+    const fotos = await etapa(porFotos(ctx, video.id, fatia(t, 0.4, 0.6)));
+    const desenhos = await etapa(animarCenas(ctx, video.id, fatia(t, 0.6, 1)));
+    if (falha) throw falha;
+    return { gravadas: vozes?.gravadas ?? 0, ...fotos, animadas: desenhos?.animadas ?? 0 };
   }).trabalho;
 }

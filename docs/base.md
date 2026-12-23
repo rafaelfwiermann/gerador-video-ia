@@ -115,7 +115,7 @@ Contrato fechado. "Etapa" diz em que PR cada uma chega; `GET /api` mostra as que
 | 4 | `andamento` * | | `pecas: [{ tipo, cena, fala, estado, temAntiga, erro, faltaSegundos }]`, `faltaSegundos` |
 | 4 | `voltar_para` | `mudanca` (número do histórico) | |
 | 4 | `regravar_fala` * | `fala` | `trabalho` |
-| 4 | `ouvir_voz` (sem `video`) | `voz`, `texto` | `som` (WAV em base64) |
+| 4 | `ouvir_voz` (sem `video`, só a pessoa) | `voz`, `velocidade`, `texto` | `som` (WAV em base64), `duracao` |
 
 Campos novos em peças que já existiam, todos por `alterar_cena`:
 
@@ -125,6 +125,12 @@ Campos novos em peças que já existiam, todos por `alterar_cena`:
 - **Som:** `corte`, `duracao` e `atraso`. O `atraso` é do programa: mantém junto um som dividido.
 - **Cena de fotos:** `busca`, o texto que `produzir` usa para achar a foto (muda em `campos`).
 - **Foto (etapa 4):** `zoom`, de 1 a 3.
+
+### O que está sendo refeito
+
+`andamento` lista só o que falta: `tipo` (`voz`, `foto` ou `desenho`) e `estado` (`falta`, `na_fila`, `fazendo` ou `falhou`, com o motivo em `erro`). Lista vazia: tudo pronto. Os segundos são aproximados e se acertam com o uso. Leia de novo a cada aviso `trabalho`.
+
+Uma peça que falha não para as outras; depois de três falhas seguidas o trabalho para, porque o problema é o motor. O que ficou pronto entra, e `produzir` refaz só o que falta.
 
 ### Avisos
 

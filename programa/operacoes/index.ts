@@ -5,6 +5,7 @@
 import * as z from 'zod';
 import { ErroDoPedido } from '../erros.ts';
 import { operacoesDeAjuste } from './ajustes.ts';
+import { operacoesDeAndamento } from './andamento.ts';
 import { operacoesDeArquivo } from './arquivo.ts';
 import { operacoesDeAviso } from './avisos.ts';
 import { operacoesDeConfigurar } from './configurar.ts';
@@ -16,7 +17,7 @@ import { operacoesDeProducao } from './produzir.ts';
 import { operacoesDeVer } from './ver.ts';
 import type { Contexto, Operacao, Resposta } from './tipos.ts';
 
-export const OPERACOES: readonly Operacao[] = [...operacoesDeLeitura, ...operacoesDeVer, ...operacoesDeCriar, ...operacoesDeMudanca, ...operacoesDeAjuste, ...operacoesDeAviso, ...operacoesDeArquivo, ...operacoesDeProducao, ...operacoesDeExemplo, ...operacoesDeConfigurar];
+export const OPERACOES: readonly Operacao[] = [...operacoesDeLeitura, ...operacoesDeVer, ...operacoesDeCriar, ...operacoesDeMudanca, ...operacoesDeAjuste, ...operacoesDeAviso, ...operacoesDeArquivo, ...operacoesDeProducao, ...operacoesDeAndamento, ...operacoesDeExemplo, ...operacoesDeConfigurar];
 
 const porNome = new Map(OPERACOES.map((o) => [o.nome, o]));
 

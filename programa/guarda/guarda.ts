@@ -165,6 +165,32 @@ export class Guarda {
     });
   }
 
+  /** Deixa o vídeo como estava logo depois de uma mudança. É uma mudança nova: dá para desfazer. */
+  voltarPara(id: string, alvo: number, pedido: Omit<Pedido, 'descricao'>): Promise<Video> {
+    return this.#emOrdem(id, async () => {
+      const hoje = await this.ler(id);
+      await this.#conferirVersao(hoje, pedido);
+      const todas = await this.#mudancas(id);
+      const escolhida = todas.find((m) => m.versao === alvo);
+      const depoisDela = todas.filter((m) => m.versao > alvo).toReversed();
+      if (!escolhida || alvo >= hoje.versao) throw naoDa(`Não dá para voltar à mudança ${alvo}.`);
+      if (depoisDela.length !== hoje.versao - alvo) throw naoDa('Falta um pedaço do histórico entre esse ponto e hoje.');
+      let rascunho = hoje;
+      // Da mais nova para a mais antiga, cada uma se desfaz inteira: não há como dar conflito.
+      for (const m of depoisDela) {
+        const passo = desfazerPassos(rascunho, m.passos);
+        if (passo.conflitos.length) throw naoDa(`O histórico não bate com o vídeo na mudança ${m.versao}.`);
+        rascunho = passo.video;
+      }
+      const depois = validar({ ...rascunho, versao: hoje.versao + 1 });
+      await aproveitarProntas(this.pasta(id), depois);
+      const passos = diferenca(hoje, depois);
+      if (!passos.length) throw naoDa('O vídeo já está igual a esse ponto.');
+      await this.#gravar(depois, { autor: pedido.autor, descricao: `Voltou ao ponto ${alvo}: ${escolhida.descricao}`.slice(0, 300), passos, desfez: null });
+      return depois;
+    });
+  }
+
   /** Mudança sobre a versão de hoje, qualquer que seja. Só para trabalho do programa; `mudar` confere se ainda vale. */
   alterarAgora(id: string, pedido: Omit<Pedido, 'versaoLida' | 'exata'>, mudar: (video: Video) => void): Promise<Video> {
     return this.#emOrdem(id, async () => this.#aplicar(await this.ler(id), pedido, mudar));
